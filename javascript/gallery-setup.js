@@ -13,17 +13,23 @@ function SDHubGalleryDOMLoaded() {
   SettingButton = SDHubEL('div', {
     id: `${SDHub.Setting}-Button`, class: 'sdhub-gallery-ex-button', html: SDHubSVG.gear(), title: SDHubGetTranslation('setting_title')
   }),
+  SearchToggleButton = SDHubEL('div', {
+    id: 'SDHub-Gallery-Search-Toggle-Button',
+    class: 'sdhub-gallery-ex-button',
+    html: SDHubSVG.search(),
+    title: 'Prompt Search',
+    onclick: () => SDHubGalleryToggleSearchBar()
+  }),
 
-  TabRow = SDHubEL('div', { id: 'SDHub-Gallery-Tab-Button-Row', append: SettingButton }),
+  TabRow = SDHubEL('div', { id: 'SDHub-Gallery-Tab-Button-Row', append: [SearchToggleButton, SettingButton] }),
   TabLayer = SDHubEL('div', { id: 'SDHub-Gallery-Tab-Layer' }),
   TabWrap = SDHubEL('div', { id: 'SDHub-Gallery-Tab-Wrapper' }),
   GalleryWrap = SDHubEL('div', { id: 'SDHub-Gallery-Wrapper', append: TabWrap });
 
-  SDHubGalleryTabList.forEach(tabName => {
-    let btnTitle = tabName.includes('-grids') ? tabName : tabName === 'Favorites' ? tabName  : tabName.split('-')[0].toLowerCase();
-
+  const createTabElements = (tabName, btnTitle, extraBtnClass = '') => {
     const TabBtn = SDHubEL('button', {
-      id: `SDHub-Gallery-${tabName}-Tab-Button`, class: ['lg', 'primary', 'gradio-button', 'svelte-cmf5ev', 'sdhub-gallery-tab-button'],
+      id: `SDHub-Gallery-${tabName}-Tab-Button`,
+      class: ['lg', 'primary', 'gradio-button', 'svelte-cmf5ev', 'sdhub-gallery-tab-button', extraBtnClass].filter(Boolean),
       text: btnTitle, onclick: () => SDHubGallerySwitchTab(tabName)
     }),
 
@@ -31,7 +37,8 @@ function SDHubGalleryDOMLoaded() {
     TabCon = SDHubEL('div', { id: `SDHub-Gallery-${tabName}-Tab-Container`, class: 'sdhub-gallery-tab-container', append: pageWrapper }),
 
     navClick = (c) => {
-      const btn = $(c);
+      const btn = TabCon.querySelector(c);
+      if (!btn) return;
       requestAnimationFrame(() => {
         btn.style.transform = 'scale(1.25)'; btn.style.filter = 'var(--sdhub-gallery-flash-nav-button)';
         setTimeout(() => (btn.style.transform = btn.style.filter = ''), 300);
@@ -56,7 +63,14 @@ function SDHubGalleryDOMLoaded() {
     TabRow.append(TabBtn);
     TabWrap.append(TabCon);
     SDHubGalleryTabEvents(TabCon);
+  };
+
+  SDHubGalleryTabList.forEach(tabName => {
+    let btnTitle = tabName.includes('-grids') ? tabName : tabName === 'Favorites' ? tabName  : tabName.split('-')[0].toLowerCase();
+    createTabElements(tabName, btnTitle);
   });
+
+  createTabElements('Search', 'Search', 'sdhub-gallery-search-tab-button');
 
   const img = SDHubEL('img', { class: 'sdhub-gallery-img', src: 'https://huggingface.co/gutris1/webui/resolve/main/misc/card-no-preview.png' }),
   favBtn = SDHubEL('span', { class: ['sdhub-gallery-img-btn-fav', 'sdhub-gallery-img-btn'], html: SDHubSVG.favButton() }),
@@ -78,7 +92,7 @@ function SDHubGalleryDOMLoaded() {
   viewerBtnSVG = viewerBtn.querySelector('svg');
   viewerBtnSVG && viewerBtnSVG.classList.remove('sdhub-gallery-cm-svg');
 
-  GalleryWrap.prepend(TabRow);
+  GalleryWrap.prepend(TabRow, SDHubGalleryCreateSearchBar());
   GalleryWrap.append(pageArrowWrap, SDHubGalleryCreateBatchBox(), TabLayer);
 
   SDHubGallery.append(
@@ -99,6 +113,9 @@ function SDHubGalleryDOMLoaded() {
     infoCon = _('SDHub-Gallery-Info-Container');
 
     if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+
       const i = imginfoRow?.style.display === 'flex', s = Setting?.style.display === 'flex', n = infoCon?.style.display === 'flex';
       if (i || SDHubGalleryImageViewer || s || n) return;
 
@@ -118,9 +135,11 @@ function SDHubGalleryUpdateHeight() {
   const con = $('.gradio-container'), wrap = _('SDHub-Gallery-Wrapper');
   if (_('SDHub-Gallery-Tab').style.display !== 'block') return;
 
-  const pB = parseFloat(getComputedStyle(con).paddingBottom) || 0,
+  const bar = _('SDHub-Gallery-Search-Bar'),
+  barH = bar && getComputedStyle(bar).display !== 'none' ? (bar.offsetHeight + 10) : 0,
+  pB = parseFloat(getComputedStyle(con).paddingBottom) || 0,
   wT = wrap.getBoundingClientRect().top,
-  v = Math.max(0, window.innerHeight - pB - wT - 80);
+  v = Math.max(120, window.innerHeight - pB - wT - 80 - barH);
 
   document.documentElement.style.setProperty('--sdhub-gallery-max-height', `${v}px`);
 }
@@ -480,7 +499,8 @@ function SDHubGalleryCreateBatchBox() {
     const a = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a',
     C = id => _(id)?.style.display;
 
-    if (document.activeElement === $('#SDHub-Gallery-ImgChest-API input')) return;
+    const activeTag = document.activeElement?.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
 
     if (
       C('tab_SDHub') !== 'block' || C('SDHub-Gallery-Tab') !== 'block' || C(`${SDHub.ImgInfo}-Row`) === 'flex' ||
@@ -683,6 +703,7 @@ function SDHubGalleryTabSwitch(tabName) {
 
   if (Tab) (Tab.style.display = 'flex', Tab.classList.add('active'));
   if (Btn) Btn.classList.add('selected');
+  if (tabName && tabName !== 'Search') SDHubGallerySearchState.originTab = tabName;
 
   setTimeout(() => {
     window.SDHubGalleryPageArrow();
@@ -786,11 +807,13 @@ function SDHubGalleryTabPages(tabName, imageBoxes, f, last = false) {
 
   TabRow.classList.add(SDHub.style);
   TabBtn.style.display = 'flex';
+  if (tabName !== 'Search') SDHubGallerySyncSearchScopes();
 
   if (f(tabName) && typeof f === 'function') {
     TabCon.classList.add('active');
     TabBtn.classList.add('selected');
     TabCon.style.display = 'flex';
+    if (tabName !== 'Search') SDHubGallerySearchState.originTab = tabName;
   }
 }
 
@@ -907,4 +930,591 @@ function SDHubGalleryWS() {
       j.batch ? SDHubGalleryImgChest(j.images) : SDHubGalleryNewImage([j]);
     };
   })();
+}
+
+const SDHubGallerySearchCoreScopes = [
+  ['txt2img-images', 'txt2img'],
+  ['txt2img-grids', 'txt2img-grids'],
+  ['img2img-images', 'img2img'],
+  ['extras-images', 'extras']
+];
+
+const SDHubGallerySearchState = {
+  selectedScopes: new Set(),
+  originTab: null,
+  active: false,
+  lastPos: '',
+  lastNeg: '',
+  abort: null,
+  seq: 0
+};
+
+function SDHubGalleryScopeLabel(tabName) {
+  const core = SDHubGallerySearchCoreScopes.find(([id]) => id === tabName);
+  if (core) return core[1];
+  const btn = _(`SDHub-Gallery-${tabName}-Tab-Button`);
+  if (btn?.textContent?.trim()) return btn.textContent.trim();
+  return tabName.includes('-grids') ? tabName : tabName === 'Favorites' ? tabName : tabName.split('-')[0].toLowerCase();
+}
+
+function SDHubGallerySyncSearchScopes() {
+  const container = _('SDHub-Gallery-Search-Scopes');
+  if (!container) return;
+
+  const coreIds = new Set(SDHubGallerySearchCoreScopes.map(([id]) => id)),
+  items = [['all', 'All'], ...SDHubGallerySearchCoreScopes];
+
+  $$('#SDHub-Gallery-Tab-Button-Row .sdhub-gallery-tab-button').forEach(btn => {
+    if (btn.style.display !== 'flex') return;
+    const m = btn.id?.match(/^SDHub-Gallery-(.+)-Tab-Button$/);
+    if (!m) return;
+    const id = m[1];
+    if (id === 'Search' || coreIds.has(id)) return;
+    items.push([id, btn.textContent.trim() || SDHubGalleryScopeLabel(id)]);
+  });
+
+  const validIds = new Set(items.map(([id]) => id));
+  for (const s of [...SDHubGallerySearchState.selectedScopes]) {
+    if (!validIds.has(s)) SDHubGallerySearchState.selectedScopes.delete(s);
+  }
+
+  container.innerHTML = '';
+
+  const isAll = SDHubGallerySearchState.selectedScopes.size === 0,
+  refreshSelected = () => {
+    const allSelected = SDHubGallerySearchState.selectedScopes.size === 0;
+    container.querySelectorAll('.sdhub-gallery-search-scope-chip').forEach(chip => {
+      const id = chip.dataset.scope;
+      chip.classList.toggle('selected', id === 'all' ? allSelected : SDHubGallerySearchState.selectedScopes.has(id));
+    });
+  },
+  maybeRerun = () => {
+    const pos = _('SDHub-Gallery-Search-Pos-Input')?.value.trim() || '',
+    neg = _('SDHub-Gallery-Search-Neg-Input')?.value.trim() || '';
+    if (SDHubGallerySearchState.active && (pos || neg)) SDHubGalleryRunSearch();
+  };
+
+  items.forEach(([id, label]) => {
+    const isEmpty = id !== 'all' && !(_(`SDHub-Gallery-${id}-Tab-Container`)?.querySelector('.sdhub-gallery-img'));
+    const chip = SDHubEL('span', {
+      class: [
+        'sdhub-gallery-search-scope-chip',
+        (id === 'all' ? isAll : SDHubGallerySearchState.selectedScopes.has(id)) ? 'selected' : '',
+        isEmpty ? 'sdhub-scope-empty' : ''
+      ].filter(Boolean),
+      text: label,
+      dataset: { scope: id },
+      title: id === 'all'
+        ? 'Search across all gallery folders'
+        : `Click to search only ${label} (Ctrl+Click to select multiple)`,
+      onclick: (e) => {
+        const before = [...SDHubGallerySearchState.selectedScopes].sort().join(',');
+        if (id === 'all') {
+          SDHubGallerySearchState.selectedScopes.clear();
+        } else if (e.ctrlKey || e.metaKey || e.shiftKey) {
+          if (SDHubGallerySearchState.selectedScopes.has(id)) {
+            SDHubGallerySearchState.selectedScopes.delete(id);
+          } else {
+            SDHubGallerySearchState.selectedScopes.add(id);
+          }
+        } else {
+          SDHubGallerySearchState.selectedScopes.clear();
+          SDHubGallerySearchState.selectedScopes.add(id);
+        }
+        const after = [...SDHubGallerySearchState.selectedScopes].sort().join(',');
+        refreshSelected();
+        if (before !== after) maybeRerun();
+      }
+    });
+    container.append(chip);
+  });
+}
+
+function SDHubGalleryFormatQueryLabel(pos, neg) {
+  const parts = [];
+  if (pos) parts.push(`Pos: "${pos}"`);
+  if (neg) parts.push(`Neg: "${neg}"`);
+  return parts.join(' + ');
+}
+
+function SDHubGalleryCreateSearchBar() {
+  const syntaxHint = 'On-demand prompt search (does not load at launch). Separate tags with commas or spaces; use "exact phrase", -exclude, or a|b',
+
+  createInputBox = (kind, badgeText, placeholder) => {
+    const badge = SDHubEL('span', {
+      class: ['sdhub-gallery-search-badge', `sdhub-gallery-search-badge-${kind}`],
+      text: badgeText
+    }),
+    input = SDHubEL('input', {
+      id: `SDHub-Gallery-Search-${kind === 'pos' ? 'Pos' : 'Neg'}-Input`,
+      class: 'sdhub-gallery-search-input',
+      type: 'text',
+      placeholder,
+      title: syntaxHint,
+      spellcheck: false,
+      autocomplete: 'off'
+    }),
+    clearBtn = SDHubEL('span', {
+      id: `SDHub-Gallery-Search-${kind === 'pos' ? 'Pos' : 'Neg'}-Clear`,
+      class: 'sdhub-gallery-search-clear-btn',
+      html: SDHubSVG.cross(),
+      title: `Clear ${kind === 'pos' ? 'positive' : 'negative'} prompt`
+    }),
+    wrap = SDHubEL('div', {
+      id: `SDHub-Gallery-Search-${kind === 'pos' ? 'Pos' : 'Neg'}-Wrapper`,
+      class: ['sdhub-gallery-search-input-wrapper', `sdhub-gallery-search-${kind}`],
+      append: [badge, input, clearBtn]
+    });
+    return { wrap, input, clearBtn };
+  },
+
+  posBox = createInputBox('pos', 'POS', 'Positive prompt... (Enter)'),
+  negBox = createInputBox('neg', 'NEG', 'Negative prompt... (Enter)'),
+
+  syncClearButtons = () => {
+    posBox.clearBtn.classList.toggle(SDHub.style, Boolean(posBox.input.value.length));
+    negBox.clearBtn.classList.toggle(SDHub.style, Boolean(negBox.input.value.length));
+  };
+
+  posBox.clearBtn.onclick = () => {
+    posBox.input.value = '';
+    syncClearButtons();
+    if (negBox.input.value.trim()) {
+      if (SDHubGallerySearchState.active) SDHubGalleryRunSearch();
+    } else {
+      SDHubGalleryClearSearch(true);
+    }
+  };
+
+  negBox.clearBtn.onclick = () => {
+    negBox.input.value = '';
+    syncClearButtons();
+    if (posBox.input.value.trim()) {
+      if (SDHubGallerySearchState.active) SDHubGalleryRunSearch();
+    } else {
+      SDHubGalleryClearSearch(true);
+    }
+  };
+
+  [posBox.input, negBox.input].forEach(input => {
+    input.addEventListener('input', syncClearButtons);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        SDHubGalleryRunSearch();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        if (posBox.input.value || negBox.input.value || SDHubGallerySearchState.active || SDHubGallerySearchState.abort) {
+          SDHubGalleryClearSearch(true);
+        } else {
+          input.blur();
+          SDHubGalleryToggleSearchBar(false);
+        }
+      }
+    });
+  });
+
+  const searchBtnIcon = SDHubEL('span', { id: 'SDHub-Gallery-Search-Btn-Icon', html: SDHubSVG.search() }),
+  searchBtnLabel = SDHubEL('span', { id: 'SDHub-Gallery-Search-Btn-Label', text: 'Search' }),
+  searchBtn = SDHubEL('button', {
+    id: 'SDHub-Gallery-Search-Button',
+    type: 'button',
+    title: 'Scan prompts on demand and search',
+    append: [searchBtnIcon, searchBtnLabel],
+    onclick: () => SDHubGalleryRunSearch()
+  }),
+  optionsWrap = SDHubEL('div', {
+    id: 'SDHub-Gallery-Search-Options',
+    append: [searchBtn]
+  }),
+  inputsWrap = SDHubEL('div', {
+    id: 'SDHub-Gallery-Search-Inputs',
+    append: [posBox.wrap, negBox.wrap]
+  }),
+  row = SDHubEL('div', { id: 'SDHub-Gallery-Search-Row', append: [inputsWrap, optionsWrap] }),
+
+  scopeLabel = SDHubEL('span', { id: 'SDHub-Gallery-Search-Scope-Label', text: 'In:' }),
+  scopesWrap = SDHubEL('div', { id: 'SDHub-Gallery-Search-Scopes' }),
+  scopeRow = SDHubEL('div', {
+    id: 'SDHub-Gallery-Search-Scope-Row',
+    title: 'Select All or click a specific folder (Ctrl+Click to select multiple)',
+    append: [scopeLabel, scopesWrap]
+  }),
+
+  statusSpinner = SDHubEL('span', { id: 'SDHub-Gallery-Search-Spinner', html: SDHubSVG.spinner() }),
+  statusText = SDHubEL('span', { id: 'SDHub-Gallery-Search-Status-Text' }),
+  statusAction = SDHubEL('span', {
+    id: 'SDHub-Gallery-Search-Status-Action',
+    onclick: () => {
+      if (SDHubGallerySearchState.abort) {
+        SDHubGallerySearchState.abort.abort();
+        SDHubGallerySearchState.abort = null;
+        SDHubGallerySearchSetStatus({ show: true, loading: false, text: 'Search cancelled', action: SDHubGallerySearchState.active ? 'Clear' : 'Dismiss' });
+      } else {
+        SDHubGalleryClearSearch(true);
+      }
+    }
+  }),
+  statusMain = SDHubEL('div', {
+    id: 'SDHub-Gallery-Search-Status-Main',
+    append: [statusSpinner, statusText, statusAction]
+  }),
+  progressFill = SDHubEL('div', { id: 'SDHub-Gallery-Search-Progress-Fill' }),
+  progressTrack = SDHubEL('div', { id: 'SDHub-Gallery-Search-Progress-Track', append: progressFill }),
+  statusBox = SDHubEL('div', { id: 'SDHub-Gallery-Search-Status', append: [statusMain, progressTrack] }),
+
+  bar = SDHubEL('div', { id: 'SDHub-Gallery-Search-Bar', append: [row, scopeRow, statusBox] });
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      SDHubGalleryUpdateHeight();
+      window.SDHubGalleryPageArrow?.();
+    }).observe(bar);
+  }
+
+  setTimeout(() => SDHubGallerySyncSearchScopes(), 0);
+  return bar;
+}
+
+function SDHubGalleryToggleSearchBar(force = null) {
+  const bar = _('SDHub-Gallery-Search-Bar'),
+  btn = _('SDHub-Gallery-Search-Toggle-Button');
+  if (!bar) return;
+
+  const isOpen = bar.classList.contains(SDHub.style),
+  open = force !== null ? Boolean(force) : !isOpen;
+
+  if (open) {
+    SDHubGallerySyncSearchScopes();
+    bar.style.display = 'flex';
+    btn?.classList.add(SDHub.style);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      bar.classList.add(SDHub.style);
+      SDHubGalleryUpdateHeight();
+      window.SDHubGalleryPageArrow?.();
+      _('SDHub-Gallery-Search-Pos-Input')?.focus();
+    }));
+  } else {
+    bar.classList.remove(SDHub.style);
+    btn?.classList.remove(SDHub.style);
+    setTimeout(() => {
+      if (!bar.classList.contains(SDHub.style)) {
+        bar.style.display = '';
+        SDHubGalleryUpdateHeight();
+        window.SDHubGalleryPageArrow?.();
+      }
+    }, 200);
+  }
+}
+
+function SDHubGallerySearchSetStatus({ show = false, loading = false, text = '', action = '', progress = null } = {}) {
+  const statusBox = _('SDHub-Gallery-Search-Status'),
+  statusText = _('SDHub-Gallery-Search-Status-Text'),
+  statusAction = _('SDHub-Gallery-Search-Status-Action'),
+  spinner = _('SDHub-Gallery-Search-Spinner'),
+  track = _('SDHub-Gallery-Search-Progress-Track'),
+  fill = _('SDHub-Gallery-Search-Progress-Fill'),
+  searchBtn = _('SDHub-Gallery-Search-Button'),
+  searchBtnLabel = _('SDHub-Gallery-Search-Btn-Label'),
+  posInput = _('SDHub-Gallery-Search-Pos-Input'),
+  negInput = _('SDHub-Gallery-Search-Neg-Input'),
+  posClear = _('SDHub-Gallery-Search-Pos-Clear'),
+  negClear = _('SDHub-Gallery-Search-Neg-Clear');
+
+  if (!statusBox) return;
+
+  statusBox.style.display = show ? 'flex' : '';
+  spinner && (spinner.style.display = loading ? 'flex' : 'none');
+  statusText && (statusText.textContent = text);
+  if (statusAction) {
+    statusAction.textContent = action;
+    statusAction.style.display = action ? 'inline-flex' : 'none';
+  }
+  if (track && fill) {
+    if (loading && progress !== null) {
+      track.style.display = 'block';
+      fill.style.width = `${Math.max(0, Math.min(100, progress))}%`;
+    } else {
+      track.style.display = '';
+      fill.style.width = '0%';
+    }
+  }
+  if (searchBtn) {
+    searchBtn.classList.toggle('sdhub-searching', loading);
+  }
+  if (searchBtnLabel) {
+    searchBtnLabel.textContent = loading ? 'Searching...' : 'Search';
+  }
+  posClear?.classList.toggle(SDHub.style, Boolean(posInput?.value.length));
+  negClear?.classList.toggle(SDHub.style, Boolean(negInput?.value.length));
+  requestAnimationFrame(() => SDHubGalleryUpdateHeight());
+}
+
+function SDHubGalleryGetActiveTabName() {
+  const active = $('.sdhub-gallery-tab-container.active');
+  const m = active?.id?.match(/^SDHub-Gallery-(.+)-Tab-Container$/);
+  return m ? m[1] : null;
+}
+
+function SDHubGalleryGetTabImagePaths(tabName) {
+  const tabCon = _(`SDHub-Gallery-${tabName}-Tab-Container`);
+  if (!tabCon) return [];
+  const prefix = `${SDHub.GalleryBase}-image=`;
+  return Array.from(tabCon.querySelectorAll('.sdhub-gallery-img'))
+    .map(img => img.getAttribute('data-image'))
+    .filter(Boolean)
+    .map(p => decodeURIComponent(p.startsWith(prefix) ? p.slice(prefix.length) : p));
+}
+
+function SDHubGalleryResetSearchNav(tabCon, totalPages) {
+  const nav = tabCon?.querySelector(`.${SDHub.page}-nav`),
+  right = nav?.querySelector(`.${SDHub.page}-right-button`),
+  left = nav?.querySelector(`.${SDHub.page}-left-button`),
+  indi = nav?.querySelector(`.${SDHub.page}-indicator`),
+  counter = nav?.querySelector('.sdhub-gallery-tab-image-counter');
+
+  if (!nav) return;
+  if (totalPages <= 0) {
+    nav.style.display = 'none';
+    counter && (counter.textContent = '');
+    return;
+  }
+
+  nav.style.display = '';
+  if (totalPages === 1) {
+    right?.classList.remove('btn-on');
+    left?.classList.remove('btn-on');
+    indi && (indi.textContent = '1 / 1');
+  } else {
+    SDHubGallerySwitchPage('Search', null, totalPages - 1);
+  }
+}
+
+async function SDHubGalleryRunSearch(retryCount = 0) {
+  const posInput = _('SDHub-Gallery-Search-Pos-Input'),
+  negInput = _('SDHub-Gallery-Search-Neg-Input'),
+  positive = posInput?.value.trim() || '',
+  negative = negInput?.value.trim() || '';
+
+  if (!positive && !negative) return SDHubGalleryClearSearch(true);
+
+  if (SDHubGallerySearchState.abort) {
+    SDHubGallerySearchState.abort.abort();
+    SDHubGallerySearchState.abort = null;
+  }
+
+  const currentTab = SDHubGalleryGetActiveTabName();
+  if (currentTab && currentTab !== 'Search') {
+    SDHubGallerySearchState.originTab = currentTab;
+  }
+
+  const selectedTabs = Array.from(SDHubGallerySearchState.selectedScopes);
+  const reqScope = selectedTabs.length > 0 ? 'tab' : 'all';
+  let paths = null;
+  if (reqScope === 'tab') {
+    const pathSet = new Set();
+    selectedTabs.forEach(tab => {
+      SDHubGalleryGetTabImagePaths(tab).forEach(p => pathSet.add(p));
+    });
+    paths = Array.from(pathSet);
+  }
+
+  const controller = new AbortController();
+  SDHubGallerySearchState.abort = controller;
+  const seq = ++SDHubGallerySearchState.seq;
+
+  SDHubGallerySearchSetStatus({
+    show: true,
+    loading: true,
+    text: 'Loading prompt metadata...',
+    action: 'Cancel',
+    progress: 0
+  });
+
+  try {
+    const res = await fetch(`${SDHub.GalleryBase}-search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        positive,
+        negative,
+        scope: reqScope,
+        paths
+      }),
+      signal: controller.signal
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const reader = res.body?.getReader();
+    let finalMsg = null;
+
+    const handleLine = (line) => {
+      if (!line.trim() || seq !== SDHubGallerySearchState.seq) return;
+      const msg = JSON.parse(line);
+      if (msg.type === 'waiting') {
+        finalMsg = msg;
+      } else if (msg.type === 'progress') {
+        const pct = msg.total > 0 ? Math.round((msg.scanned / msg.total) * 100) : 0;
+        SDHubGallerySearchSetStatus({
+          show: true,
+          loading: true,
+          text: `Scanning prompts: ${msg.scanned} / ${msg.total} (${msg.matched} matched)`,
+          action: 'Cancel',
+          progress: pct
+        });
+      } else if (msg.type === 'done') {
+        finalMsg = msg;
+      }
+    };
+
+    if (reader) {
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) handleLine(line);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleLine(buffer);
+    } else {
+      const txt = await res.text();
+      for (const line of txt.split('\n')) handleLine(line);
+    }
+
+    if (seq !== SDHubGallerySearchState.seq) return;
+    SDHubGallerySearchState.abort = null;
+
+    if (finalMsg?.type === 'waiting') {
+      if (retryCount < 5) {
+        SDHubGallerySearchSetStatus({ show: true, loading: true, text: 'Waiting for gallery to finish initializing...', action: 'Cancel', progress: 0 });
+        setTimeout(() => { if (seq === SDHubGallerySearchState.seq) SDHubGalleryRunSearch(retryCount + 1); }, 1000);
+        return;
+      }
+      SDHubGallerySearchSetStatus({ show: true, loading: false, text: 'Gallery is still loading. Try again in a moment.', action: 'Dismiss' });
+      return;
+    }
+
+    const images = finalMsg?.images || [],
+    totalScanned = finalMsg?.total_scanned || 0,
+    newlyIndexed = finalMsg?.newly_indexed || 0,
+    queryLabel = SDHubGalleryFormatQueryLabel(positive, negative),
+    scopeNames = selectedTabs.map(SDHubGalleryScopeLabel).join(', '),
+    scopeLabel = scopeNames ? ` in ${scopeNames}` : '';
+
+    window.SDHubGalleryAllCheckbox?.(false, false);
+
+    const SearchTabBtn = _('SDHub-Gallery-Search-Tab-Button'),
+    SearchTabCon = _('SDHub-Gallery-Search-Tab-Container'),
+    wrapper = SearchTabCon?.querySelector(`.${SDHub.page}-wrapper`);
+
+    if (!SearchTabCon || !wrapper) return;
+
+    wrapper.innerHTML = '';
+
+    if (images.length === 0) {
+      const empty = SDHubEL('div', {
+        class: 'sdhub-gallery-search-empty',
+        text: `No images found matching ${queryLabel}${scopeLabel}`
+      });
+      wrapper.append(empty);
+      SDHubGalleryResetSearchNav(SearchTabCon, 0);
+    } else {
+      const boxes = images.map(({ path, thumb, name }) => {
+        const Fav = path.includes('?favorite') || path.includes('&favorite');
+        const imgPath = path.replace(/[?&]favorite/, '').split('?')[0];
+        return SDHubGalleryImgBoxes({ path: imgPath, thumb, name, fav: Fav });
+      });
+
+      const totalPages = SDHubGalleryCreateImagePages(wrapper, boxes);
+      SDHubGalleryResetSearchNav(SearchTabCon, totalPages);
+    }
+
+    SDHubGallerySearchState.active = true;
+    SDHubGallerySearchState.lastPos = positive;
+    SDHubGallerySearchState.lastNeg = negative;
+    _('SDHub-Gallery-Search-Toggle-Button')?.classList.add('sdhub-search-has-results');
+
+    if (SearchTabBtn) {
+      SearchTabBtn.textContent = `Search (${images.length})`;
+      SearchTabBtn.style.display = 'flex';
+      _('SDHub-Gallery-Tab-Button-Row')?.append(SearchTabBtn);
+    }
+
+    SDHubGalleryTabSwitch('Search');
+    SDHubGalleryTabImageCounters('Search');
+    setTimeout(() => {
+      SDHubGalleryUpdateHeight();
+      window.SDHubGalleryPageArrow?.();
+    }, 0);
+
+    const indexNote = newlyIndexed > 0 ? `${newlyIndexed} indexed` : 'cached',
+    matchWord = images.length === 1 ? 'match' : 'matches',
+    summary = images.length > 0
+      ? `Found ${images.length} ${matchWord} for ${queryLabel}${scopeLabel} (${totalScanned} scanned, ${indexNote})`
+      : `No matches for ${queryLabel}${scopeLabel} (${totalScanned} scanned, ${indexNote})`;
+
+    SDHubGallerySearchSetStatus({ show: true, loading: false, text: summary, action: 'Clear' });
+
+  } catch (err) {
+    if (err?.name === 'AbortError' || seq !== SDHubGallerySearchState.seq) return;
+    SDHubGallerySearchState.abort = null;
+    console.error('Search error:', err);
+    SDHubGallerySearchSetStatus({ show: true, loading: false, text: 'Search failed. Check console for details.', action: 'Dismiss' });
+  }
+}
+
+function SDHubGalleryClearSearch(returnToOrigin = true) {
+  if (SDHubGallerySearchState.abort) {
+    SDHubGallerySearchState.abort.abort();
+    SDHubGallerySearchState.abort = null;
+  }
+  SDHubGallerySearchState.seq++;
+
+  const isOnSearch = SDHubGalleryGetActiveTabName() === 'Search';
+  if (isOnSearch) window.SDHubGalleryAllCheckbox?.(false, false);
+
+  SDHubGallerySearchState.active = false;
+  SDHubGallerySearchState.lastPos = '';
+  SDHubGallerySearchState.lastNeg = '';
+  _('SDHub-Gallery-Search-Toggle-Button')?.classList.remove('sdhub-search-has-results');
+
+  const posInput = _('SDHub-Gallery-Search-Pos-Input'),
+  negInput = _('SDHub-Gallery-Search-Neg-Input'),
+  SearchTabBtn = _('SDHub-Gallery-Search-Tab-Button'),
+  SearchTabCon = _('SDHub-Gallery-Search-Tab-Container'),
+  wrapper = SearchTabCon?.querySelector(`.${SDHub.page}-wrapper`);
+
+  if (posInput) posInput.value = '';
+  if (negInput) negInput.value = '';
+  if (wrapper) wrapper.innerHTML = '';
+  if (SearchTabCon) {
+    SearchTabCon.classList.remove('active');
+    SearchTabCon.style.display = '';
+    SDHubGalleryResetSearchNav(SearchTabCon, 0);
+  }
+  if (SearchTabBtn) {
+    SearchTabBtn.textContent = 'Search';
+    SearchTabBtn.classList.remove('selected');
+    SearchTabBtn.style.display = '';
+  }
+
+  SDHubGallerySearchSetStatus({ show: false, loading: false, text: '', action: '' });
+
+  if (returnToOrigin && isOnSearch) {
+    const origin = SDHubGallerySearchState.originTab,
+    originBtn = origin && _(`SDHub-Gallery-${origin}-Tab-Button`);
+    if (origin && originBtn && originBtn.style.display === 'flex') {
+      SDHubGalleryTabSwitch(origin);
+    } else {
+      const fallback = Array.from($$('#SDHub-Gallery-Tab-Button-Row .sdhub-gallery-tab-button'))
+        .find(b => b.id !== 'SDHub-Gallery-Search-Tab-Button' && b.style.display === 'flex');
+      const m = fallback?.id?.match(/^SDHub-Gallery-(.+)-Tab-Button$/);
+      if (m) SDHubGalleryTabSwitch(m[1]);
+    }
+  }
 }

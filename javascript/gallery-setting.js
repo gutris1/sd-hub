@@ -195,9 +195,11 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
 
     if (pageLimiter !== SDHubGalleryPageLimit) {
       SDHubGalleryPageLimit = pageLimiter;
+      typeof SDHubGalleryClearSearch === 'function' && SDHubGalleryClearSearch(false);
 
       const TabRow = _('SDHub-Gallery-Tab-Button-Row');
       TabRow.classList.remove(SDHub.style);
+      typeof SDHubGalleryToggleSearchBar === 'function' && SDHubGalleryToggleSearchBar(false);
       TabRow.querySelectorAll('.sdhub-gallery-tab-button').forEach(btn => {
         btn.style.display = '';
         btn.classList.remove('selected');
@@ -479,8 +481,9 @@ function SDHubGalleryChangeSettings(thumbnailShape, thumbnailPosition, thumbnail
   setTimeout(() => (window.SDHubGalleryPageArrow(), window.SDHubGalleryThumbnailShapeClick()), 0);
 }
 
-function SDHubGalleryRePages() {
-  const t = $('.sdhub-gallery-tab-container.active'); if (!t) return;
+function SDHubGalleryRePages(targetTab = null) {
+  const t = targetTab || $('.sdhub-gallery-tab-container.active'); if (!t) return;
+  const isActive = t.classList.contains('active');
   const parent = t?.parentElement, w = t.querySelector(`.${SDHub.page}-wrapper`); if (!w) return;
   const p = [...w.querySelectorAll(`.${SDHub.page}s`)].sort((a, b) => a.dataset.page - b.dataset.page);
 
@@ -497,7 +500,11 @@ function SDHubGalleryRePages() {
     if (lastPage) (lastPage.classList.add('selected-page'), requestAnimationFrame(() => lastPage.style.opacity = '1'));
   }
 
-  const hide = () => { _('SDHub-Gallery-Tab-Button-Row').classList.remove(SDHub.style); }
+  const hide = () => {
+    _('SDHub-Gallery-Tab-Button-Row').classList.remove(SDHub.style);
+    typeof SDHubGalleryToggleSearchBar === 'function' && SDHubGalleryToggleSearchBar(false);
+    typeof SDHubGalleryClearSearch === 'function' && SDHubGalleryClearSearch(false);
+  }
 
   const page = w.querySelectorAll(`.${SDHub.page}s`).length;
 
@@ -507,6 +514,14 @@ function SDHubGalleryRePages() {
     const name = v[1], TabCon = _(Id), TabButton = _(`SDHub-Gallery-${name}-Tab-Button`);
     TabButton && (TabButton.classList.remove('selected'), TabButton.style.display = '');
     TabCon && (TabCon.classList.remove('active'), TabCon.style.display = '');
+
+    if (name === 'Search' && typeof SDHubGalleryClearSearch === 'function') {
+      SDHubGalleryClearSearch(false);
+    }
+
+    typeof SDHubGallerySyncSearchScopes === 'function' && SDHubGallerySyncSearchScopes();
+
+    if (!isActive) return;
 
     const allpages = parent.querySelectorAll(`.${SDHub.page}s`); if (!allpages.length) return hide();
     const nextTabCon = allpages[0].closest('.sdhub-gallery-tab-container'); if (!nextTabCon) return;
@@ -519,8 +534,15 @@ function SDHubGalleryRePages() {
   } else {
     const pages = [...w.querySelectorAll(`.${SDHub.page}s`)],
     pageIndex = pages.findIndex(p => p.classList.contains('selected-page')),
-    indi = t.querySelector(`.${SDHub.page}-indicator`);
+    nav = t.querySelector(`.${SDHub.page}-nav`),
+    right = nav?.querySelector(`.${SDHub.page}-right-button`),
+    left = nav?.querySelector(`.${SDHub.page}-left-button`),
+    indi = nav?.querySelector(`.${SDHub.page}-indicator`);
     if (indi && pageIndex >= 0) indi.textContent = `${pageIndex + 1} / ${pages.length}`;
+    if (pageIndex >= 0) {
+      right?.classList.toggle('btn-on', pageIndex > 0);
+      left?.classList.toggle('btn-on', pageIndex < pages.length - 1);
+    }
   }
 
   setTimeout(() => window.SDHubGalleryPageArrow(), 0);
