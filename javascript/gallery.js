@@ -912,6 +912,11 @@ function SDHubCreateGallery() {
     SDHubGalleryCreateimgChest();
     SDHubGalleryLoadSettings();
 
+    const arrowObs = new MutationObserver(() => requestAnimationFrame(() => window.SDHubGalleryPageArrow?.()));
+    arrowObs.observe(GalleryTab, { attributes: true, attributeFilter: ['style', 'class'] });
+    const hubTab = _('tab_SDHub');
+    hubTab && arrowObs.observe(hubTab, { attributes: true, attributeFilter: ['style', 'class'] });
+
     window.addEventListener('blur', SDHubGalleryContextMenuClose);
   }
 }

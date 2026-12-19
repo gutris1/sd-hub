@@ -22,7 +22,7 @@ def imgChest_load():
     return tuple(c.get(k, v) for k, v in zip(['privacy', 'nsfw', 'api-key'], default))
 
 def imgChest():
-    if not SDHubPaths.getENV(): return None, None, None
+    #if not SDHubPaths.getENV(): return None, None, None
 
     def column():
         with gr.Column(elem_id='SDHub-Gallery-ImgChest-Column'):

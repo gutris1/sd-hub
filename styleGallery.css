@@ -173,7 +173,7 @@ body.sdhub-body-no-scrolling {
   top: 0;
   height: 40px;
   width: 100%;
-  padding: 0 92px 0 50px;
+  padding: 0 96px;
   border: 0;
   border-radius: 1.5rem;
   background: transparent;
@@ -265,20 +265,22 @@ body.sdhub-body-no-scrolling {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  position: absolute;
-  z-index: 2;
-  right: 0;
-  bottom: 0;
-  width: 40px;
-  height: 40px;
+  position: fixed;
+  z-index: 25;
+  right: 18px;
+  bottom: 60px;
+  width: 42px;
+  height: 42px;
   opacity: 0;
   transform: scale(.5);
   transition: .2s ease-out;
+  pointer-events: none;
 }
 
 #SDHub-Gallery-Page-Arrow-Wrapper.sdhub-style {
   opacity: 1;
   transform: scale(1);
+  pointer-events: auto;
 }
 
 #SDHub-Gallery-Page-Arrow-Layer {
@@ -288,11 +290,15 @@ body.sdhub-body-no-scrolling {
 
 #SDHub-Tab .sdhub-gallery-arrow-scroll {
   display: flex;
+  align-items: center;
+  justify-content: center;
   position: relative;
+  width: 100%;
+  height: 100%;
   border: 0;
   border-radius: 50%;
-  box-shadow: var(--sdhub-shadow-2);
-  background: var(--sdhub-gallery-background-secondary);
+  box-shadow: var(--sdhub-shadow-2), 0 4px 14px rgb(0 0 0 / 75%);
+  background: var(--sdhub-gallery-tab-background);
   color: var(--primary-400);
   padding: 0;
   margin: 0;
@@ -771,12 +777,10 @@ body.sdhub-body-no-scrolling {
   display: flex;
   position: relative;
   min-height: 20px;
-  height: max-content;
-  max-height: var(--sdhub-gallery-max-height);
+  height: auto;
   width: 100%;
-  padding: 20px 10px;
-  overflow: auto;
-  will-change: transform;
+  padding: 20px 10px 68px;
+  overflow: visible;
 }
 
 .sdhub-gallery-page-nav {
@@ -784,11 +788,13 @@ body.sdhub-body-no-scrolling {
   align-items: center;
   justify-content: center;
   gap: 1rem;
-  position: sticky;
-  z-index: 2;
-  bottom: 0;
+  position: fixed;
+  z-index: 20;
+  left: 16px;
+  right: 16px;
+  bottom: 8px;
   height: 40px;
-  width: 100%;
+  width: auto;
   border-radius: 1.5rem;
   padding: 5px 10px;
   border: 0;
@@ -799,6 +805,10 @@ body.sdhub-body-no-scrolling {
   --a: inset 0 0 7px 0 var(--primary-400), 0 0 1px 1px var(--primary-400), 0 0 16px 1px var(--primary-400);
   box-shadow: var(--a);
   background: var(--sdhub-gallery-tab-background);
+}
+
+.sdhub-gallery-page-nav {
+  box-shadow: var(--a), 0 4px 18px rgb(0 0 0 / 75%);
 }
 
 .sdhub-gallery-page-nav .sdhub-gallery-page-nav-button {
@@ -1754,7 +1764,7 @@ body.sdhub-body-no-scrolling {
 
 #SDHub-Gallery-ImgChest-Button,
 #SDHub-Gallery-ImgChest-Button path {
-  left: 8px;
+  left: 52px;
   transition: .4s ease !important;
 }
 
@@ -1779,7 +1789,7 @@ body.sdhub-body-no-scrolling {
   position: absolute;
   z-index: 50;
   top: 0;
-  left: 2px;
+  left: 46px;
   height: auto;
   width: auto;
   border: 0;
@@ -2690,21 +2700,16 @@ body.sdhub-body-no-scrolling {
 /* ############################################################################################################ */
 
 #SDHub-Gallery-Search-Toggle-Button {
-  display: none !important;
   align-items: center;
   justify-content: center;
-  right: 44px;
+  left: 8px;
   color: var(--primary-400);
   transition: .25s ease !important;
 }
 
-#SDHub-Gallery-Tab-Button-Row.sdhub-style #SDHub-Gallery-Search-Toggle-Button {
-  display: flex !important;
-}
-
 #SDHub-Gallery-Search-Toggle-Button svg {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   filter: drop-shadow(0 0 2px #000);
   transition: transform .25s ease, filter .25s ease;
 }
@@ -2732,56 +2737,55 @@ body.sdhub-body-no-scrolling {
 }
 
 #SDHub-Gallery-Search-Bar {
-  display: none;
+  display: flex;
   flex-direction: column;
-  gap: 6px;
-  position: relative;
-  z-index: 1;
-  width: min(100%, 1140px);
-  margin: 10px auto 0;
-  padding: 6px 12px;
+  gap: 8px;
+  position: absolute;
+  z-index: 100;
+  top: 46px;
+  left: 2px;
+  width: min(calc(100vw - 24px), 420px);
+  max-width: 100%;
+  margin: 0;
+  padding: 10px;
   border: 0;
-  border-radius: 1.4rem;
-  box-shadow: inset 0 0 7px 0 var(--primary-400), 0 0 1px 1px var(--primary-400), 0 0 16px 1px var(--primary-400);
-  background: var(--sdhub-gallery-tab-background);
+  border-radius: 1rem;
+  box-shadow: 0 0 25px 2px #000, 0 0 14px 0 var(--primary-400), inset 0 0 1px 1px var(--primary-400), inset 0 0 8px 0 var(--primary-400);
+  background: var(--background-fill-primary);
   box-sizing: border-box;
+  outline: none;
   opacity: 0;
-  transform: translateY(-6px);
-  transition: opacity .2s ease, transform .2s ease;
+  transform: scale(0.8);
+  transform-origin: top left;
+  transition: transform .3s ease, opacity .25s ease;
+  pointer-events: none;
 }
 
 #SDHub-Gallery-Search-Bar.sdhub-style {
   opacity: 1;
-  transform: translateY(0);
-}
-
-#SDHub-Gallery-Search-Row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
+  transform: scale(1);
+  pointer-events: auto;
 }
 
 #SDHub-Gallery-Search-Inputs {
   display: flex;
-  flex: 1 1 480px;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
+  width: 100%;
   min-width: 0;
 }
 
 .sdhub-gallery-search-input-wrapper {
   display: flex;
-  flex: 1 1 220px;
   align-items: center;
   gap: 8px;
+  width: 100%;
   height: 34px;
   padding: 0 10px 0 6px;
   border-radius: 1rem;
   background: var(--input-background-fill);
   box-shadow: inset 0 0 1px 1px var(--sdhub-shadow-1);
+  box-sizing: border-box;
   transition: box-shadow .3s ease;
   min-width: 0;
 }
@@ -2867,10 +2871,9 @@ body.sdhub-body-no-scrolling {
 
 #SDHub-Gallery-Search-Options {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  width: 100%;
 }
 
 #SDHub-Gallery-Search-Scope-Row {
@@ -2879,7 +2882,7 @@ body.sdhub-body-no-scrolling {
   align-items: center;
   gap: 6px;
   width: 100%;
-  padding: 2px 4px 0;
+  padding: 2px 2px 0;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -2939,6 +2942,7 @@ body.sdhub-body-no-scrolling {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  width: 100%;
   height: 34px;
   padding: 0 15px;
   border: 0;
@@ -3020,9 +3024,10 @@ body.sdhub-body-no-scrolling {
 #SDHub-Gallery-Search-Status-Text {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: break-word;
   opacity: .9;
 }
 
@@ -3079,17 +3084,27 @@ body.sdhub-body-no-scrolling {
 }
 
 @media (max-width: 600px) {
+  #SDHub-Gallery-Tab-Button-Row {
+    padding: 0 46px 0 94px;
+  }
+
+  #SDHub-Gallery-ImgChest-Column {
+    left: 2px;
+  }
+
   #SDHub-Gallery-Search-Bar {
-    padding: 6px 8px;
-    border-radius: 1rem;
+    width: min(calc(100vw - 16px), 420px);
+    padding: 8px;
   }
 
-  #SDHub-Gallery-Search-Options {
-    width: 100%;
-    justify-content: space-between;
+  .sdhub-gallery-page-nav {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
   }
 
-  #SDHub-Gallery-Search-Button {
-    flex: 1 1 auto;
+  #SDHub-Gallery-Page-Arrow-Wrapper {
+    right: 12px;
+    bottom: 56px;
   }
 }
