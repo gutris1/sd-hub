@@ -73,7 +73,14 @@ async function SDHubGalleryImageFav(imgBox, imgEL) {
   op = imgBox.classList.contains(SDHub.imgFav) ? 'remove' : 'add';
 
   if (op === 'add') {
-    imgBox.classList.add(SDHub.imgFav);
+    TabWrap.querySelectorAll(`img[data-image='${img}']`).forEach(el => {
+      const b = el.closest(box);
+      if (b && !TabFav?.contains(b)) {
+        b.classList.add(SDHub.imgFav);
+        const fb = b.querySelector('.sdhub-gallery-img-btn-fav');
+        fb && SDHubGallerySetFav(b, fb);
+      }
+    });
 
     const cloneBox = imgBox.cloneNode(true);
     cloneBox.classList.remove(SDHub.imgSel);
@@ -97,11 +104,18 @@ async function SDHubGalleryImageFav(imgBox, imgEL) {
     if (TabFav?.contains(imgBox)) {
       unselect(imgBox);
       imgBox.remove();
-      TabWrap.querySelector(`img[data-image='${img}']`)?.closest(box)?.classList.remove(SDHub.imgFav);
     } else {
-      imgBox.classList.remove(SDHub.imgFav);
       wrapper.querySelector(`img[data-image='${img}']`)?.closest(box)?.remove();
     }
+
+    TabWrap.querySelectorAll(`img[data-image='${img}']`).forEach(el => {
+      const b = el.closest(box);
+      if (b && !TabFav?.contains(b)) {
+        b.classList.remove(SDHub.imgFav);
+        const fb = b.querySelector('.sdhub-gallery-img-btn-fav');
+        fb && SDHubGallerySetFav(b, fb);
+      }
+    });
 
     const page = wrapper.querySelector(`.${SDHub.page}s`);
     if (page && page.querySelectorAll(box).length === 0) {
@@ -118,6 +132,7 @@ async function SDHubGalleryImageFav(imgBox, imgEL) {
   }).catch(err => console.error('Failed to update favorite:', err));
 
   SDHubGalleryTabImageCounters('Favorites');
+  typeof SDHubGallerySyncSearchScopes === 'function' && SDHubGallerySyncSearchScopes();
 }
 
 function SDHubGalleryContextMenuClose() {
@@ -292,7 +307,8 @@ function SDHubGalleryContextSubmenu() {
 }
 
 function SDHubGaleryContextImage(v) {
-  const path = window.SDHubImagePath, img = $(`img[data-image='${path}']`);
+  const path = window.SDHubImagePath,
+  img = $(`.sdhub-gallery-tab-container.active img[data-image='${path}']`) || $(`img[data-image='${path}']`);
   if (v && img) {
     img.classList.add(SDHub.style);
     setTimeout(() => img.classList.remove(SDHub.style), 1000);
@@ -416,8 +432,7 @@ async function SDHubGalleryDeleteImage() {
   const b = '.sdhub-gallery-img-box',
 
   TabWrap = _('SDHub-Gallery-Tab-Wrapper'),
-  img = TabWrap.querySelector(`img[data-image='${window.SDHubImagePath}']`),
-  imgBox = img?.closest(b),
+  img = TabWrap.querySelector(`.sdhub-gallery-tab-container.active img[data-image='${window.SDHubImagePath}']`) || TabWrap.querySelector(`img[data-image='${window.SDHubImagePath}']`),
   path = decodeURIComponent(img?.getAttribute('data-image')?.replace(`${SDHub.GalleryBase}-image=`, '')),
   thumb = decodeURIComponent(img?.getAttribute('src')?.replace(`${SDHub.GalleryBase}-thumb=`, '')),
   perma = window.SDHubGallerySettings?.['single-delete-permanent'] ?? false;
@@ -434,20 +449,29 @@ async function SDHubGalleryDeleteImage() {
     const r = await res.json();
 
     if (r.status === 'deleted') {
-      if (imgBox?.classList.contains(SDHub.imgSel)) {
-        imgBox.classList.remove(SDHub.imgSel);
-        imgBox.querySelector('.sdhub-gallery-img-btn-checkbox')?.classList.remove(SDHub.imgSel);
-        SDHubGalleryImgSelected = Math.max(0, SDHubGalleryImgSelected - 1);
-        SDHubGalleryToggleBatchBox(SDHubGalleryImgSelected > 0 ? 'flex' : '');
-      }
+      const affectedTabs = new Set();
+      TabWrap.querySelectorAll(`img[data-image='${window.SDHubImagePath}']`).forEach(el => {
+        const box = el.closest(b);
+        if (!box) return;
+        const tabCon = box.closest('.sdhub-gallery-tab-container');
+        if (tabCon && !tabCon.classList.contains('active')) affectedTabs.add(tabCon);
 
-      if (imgBox?.classList.contains(SDHub.imgFav)) {
-        TabWrap.querySelectorAll(`${b}.${SDHub.imgFav}`).forEach(box => 
-          box.querySelector(`img[data-image='${window.SDHubImagePath}']`)?.closest(`${b}.${SDHub.imgFav}`)?.remove()
-        );
-      }
+        if (box.classList.contains(SDHub.imgSel)) {
+          box.classList.remove(SDHub.imgSel);
+          box.querySelector('.sdhub-gallery-img-btn-checkbox')?.classList.remove(SDHub.imgSel);
+          SDHubGalleryImgSelected = Math.max(0, SDHubGalleryImgSelected - 1);
+          SDHubGalleryToggleBatchBox(SDHubGalleryImgSelected > 0 ? 'flex' : '');
+        }
+        box.remove();
+      });
 
-      imgBox.remove();
+      affectedTabs.forEach(tabCon => SDHubGalleryRePages(tabCon));
+
+      const SearchTabCon = _('SDHub-Gallery-Search-Tab-Container'),
+      SearchTabBtn = _('SDHub-Gallery-Search-Tab-Button');
+      if (SearchTabCon && SearchTabBtn && SearchTabBtn.style.display === 'flex') {
+        SearchTabBtn.textContent = `Search (${SearchTabCon.querySelectorAll(b).length})`;
+      }
 
     } else {
       console.error('Deletion failed:', r);
@@ -497,15 +521,26 @@ async function SDHubGalleryBatchDelete() {
     if (r.status === 'deleted') {
       window.SDHubGalleryAllCheckbox(false, false);
 
-      images.forEach(({ fav, box, path }) => {
+      const affectedTabs = new Set();
+      images.forEach(({ box, path }) => {
         box?.remove();
 
-        if (fav) {
-          TabWrap.querySelectorAll(`${b}.${SDHub.imgFav}`).forEach(boxs =>
-            boxs.querySelector(`img[data-image='${path}']`)?.closest(`${b}.${SDHub.imgFav}`)?.remove()
-          );
-        }
+        TabWrap.querySelectorAll(`img[data-image='${path}']`).forEach(el => {
+          const otherBox = el.closest(b);
+          if (!otherBox) return;
+          const otherTab = otherBox.closest('.sdhub-gallery-tab-container');
+          if (otherTab && !otherTab.classList.contains('active')) affectedTabs.add(otherTab);
+          otherBox.remove();
+        });
       });
+
+      affectedTabs.forEach(tabCon => SDHubGalleryRePages(tabCon));
+
+      const SearchTabCon = _('SDHub-Gallery-Search-Tab-Container'),
+      SearchTabBtn = _('SDHub-Gallery-Search-Tab-Button');
+      if (SearchTabCon && SearchTabBtn && SearchTabBtn.style.display === 'flex') {
+        SearchTabBtn.textContent = `Search (${SearchTabCon.querySelectorAll(b).length})`;
+      }
 
     } else {
       console.error('Deletion failed:', r);
@@ -876,6 +911,11 @@ function SDHubCreateGallery() {
 
     SDHubGalleryCreateimgChest();
     SDHubGalleryLoadSettings();
+
+    const arrowObs = new MutationObserver(() => requestAnimationFrame(() => window.SDHubGalleryPageArrow?.()));
+    arrowObs.observe(GalleryTab, { attributes: true, attributeFilter: ['style', 'class'] });
+    const hubTab = _('tab_SDHub');
+    hubTab && arrowObs.observe(hubTab, { attributes: true, attributeFilter: ['style', 'class'] });
 
     window.addEventListener('blur', SDHubGalleryContextMenuClose);
   }

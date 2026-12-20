@@ -226,5 +226,12 @@ const SDHubSVG = {
       ${SDHubSVG.multiBox}
       <path d="M 13.521 10.484 L 5.378 18.627 M 13.519 18.627 L 5.378 10.484" stroke="currentColor" stroke-width="2"/>
     </svg>
+  `,
+
+  search: () => `
+    <svg width="24px" height="24px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.2"/>
+      <path d="M20 20L16.2 16.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
   `
 };
