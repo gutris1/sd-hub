@@ -129,14 +129,36 @@ function SDHubGalleryDOMLoaded() {
   SDHubGalleryPageArrowEV(pageArrowWrap);
   SDHubGalleryImageInfoArrowEV(ImageInfoArrow);
   SDHubGalleryWS();
+  window.addEventListener('resize', SDHubGalleryUpdateHeight);
 }
 
-function SDHubGalleryUpdateHeight() {}
+const SDHubGalleryIsFullPage = () => Boolean(_('SDHub-Gallery-Wrapper')?.classList.contains('sdhub-gallery-full-page'));
+
+function SDHubGalleryUpdateHeight() {
+  if (SDHubGalleryIsFullPage()) return;
+  const wrap = _('SDHub-Gallery-Wrapper'), tab = _('SDHub-Gallery-Tab');
+  if (!wrap || !tab || getComputedStyle(tab).display === 'none') return;
+
+  const rect = wrap.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+
+  const con = $('.gradio-container'),
+  pB = con ? (parseFloat(getComputedStyle(con).paddingBottom) || 0) : 0,
+  wT = Math.max(0, Math.min(rect.top, window.innerHeight - 200)),
+  v = Math.max(120, Math.floor(window.innerHeight - pB - wT - 80)),
+  next = `${v}px`;
+
+  if (document.documentElement.style.getPropertyValue('--sdhub-gallery-max-height') !== next) {
+    document.documentElement.style.setProperty('--sdhub-gallery-max-height', next);
+  }
+}
 
 function SDHubGalleryPageArrowEV(arrow) {
   let svg = arrow.querySelector('svg'), locked = false, checkTimer = null, unlockTimer = null;
 
-  const getScroller = () => {
+  const wrapper = (Tab) => Tab?.querySelector(`.${SDHub.page}-wrapper`),
+
+  getPageScroller = () => {
     let el = _('SDHub-Gallery-Wrapper')?.parentElement;
     while (el && el !== document.body && el !== document.documentElement) {
       const ov = getComputedStyle(el).overflowY;
@@ -148,23 +170,35 @@ function SDHubGalleryPageArrowEV(arrow) {
     return null;
   },
 
-  metrics = () => {
-    const sc = getScroller();
+  metrics = (wrap) => {
+    if (!SDHubGalleryIsFullPage()) {
+      return {
+        sc: wrap,
+        sT: wrap.scrollTop,
+        sH: wrap.scrollHeight,
+        cH: wrap.clientHeight,
+        full: false
+      };
+    }
+    const sc = getPageScroller();
     if (sc) {
-      return { sc, sT: sc.scrollTop, sH: sc.scrollHeight, cH: sc.clientHeight };
+      return { sc, sT: sc.scrollTop, sH: sc.scrollHeight, cH: sc.clientHeight, full: true };
     }
     const doc = document.scrollingElement || document.documentElement;
     return {
       sc: null,
       sT: window.scrollY || doc.scrollTop || 0,
       sH: Math.max(doc.scrollHeight, document.body?.scrollHeight || 0),
-      cH: window.innerHeight || doc.clientHeight || 0
+      cH: window.innerHeight || doc.clientHeight || 0,
+      full: true
     };
   },
 
   isGalleryVisible = () => {
-    const tab = _('SDHub-Gallery-Tab');
-    return Boolean(tab && getComputedStyle(tab).display !== 'none' && tab.offsetParent !== null);
+    const tab = _('SDHub-Gallery-Tab'), wrap = _('SDHub-Gallery-Wrapper');
+    if (!tab || !wrap || getComputedStyle(tab).display === 'none') return false;
+    const rect = wrap.getBoundingClientRect();
+    return rect.width > 0 || rect.height > 0;
   },
 
   unlock = () => {
@@ -180,17 +214,18 @@ function SDHubGalleryPageArrowEV(arrow) {
   window.SDHubGalleryPageArrow = () => {
     const GalleryWrap = _('SDHub-Gallery-Wrapper'),
     Tab = GalleryWrap?.querySelector('.sdhub-gallery-tab-container.active'),
-    page = Tab?.querySelector(`.${SDHub.page}s.selected-page`);
+    page = Tab?.querySelector(`.${SDHub.page}s.selected-page`),
+    wrap = wrapper(Tab);
 
-    if (!isGalleryVisible() || !page) {
+    if (!isGalleryVisible() || !page || !wrap) {
       arrow.classList.remove(SDHub.style);
       return;
     }
     if (locked) return;
 
-    const { sT, sH, cH } = metrics(),
-    scrollable = sH > cH + 10,
-    toTop = scrollable && (sT + cH >= sH - 20 || sT > (sH - cH) / 2);
+    const { sT, sH, cH, full } = metrics(wrap),
+    scrollable = full ? sH > cH + 10 : sH > cH + 1,
+    toTop = scrollable && (full ? (sT + cH >= sH - 20 || sT > (sH - cH) / 2) : sT + cH >= sH - 5);
 
     arrow.classList.toggle(SDHub.style, scrollable);
     svg.style.transform = scrollable ? (toTop ? 'rotate(180deg)' : 'rotate(0deg)') : '';
@@ -200,16 +235,17 @@ function SDHubGalleryPageArrowEV(arrow) {
   arrow.onclick = () => {
     const GalleryWrap = _('SDHub-Gallery-Wrapper'),
     Tab = GalleryWrap?.querySelector('.sdhub-gallery-tab-container.active'),
-    page = Tab?.querySelector(`.${SDHub.page}s.selected-page`);
+    page = Tab?.querySelector(`.${SDHub.page}s.selected-page`),
+    wrap = wrapper(Tab);
 
-    if (!isGalleryVisible() || !page) return;
+    if (!isGalleryVisible() || !page || !wrap) return;
 
     clearInterval(checkTimer);
     clearTimeout(unlockTimer);
     locked = true;
 
-    const { sc, sT, sH, cH } = metrics(),
-    goTop = sT + cH >= sH - 20 || sT > (sH - cH) / 2,
+    const { sc, sT, sH, cH, full } = metrics(wrap),
+    goTop = full ? (sT + cH >= sH - 20 || sT > (sH - cH) / 2) : sT + cH >= sH - 5,
     targetTop = goTop ? 0 : sH;
 
     svg.style.transform = goTop ? 'rotate(0deg)' : 'rotate(180deg)';
@@ -220,8 +256,8 @@ function SDHubGalleryPageArrowEV(arrow) {
     setTimeout(() => {
       if (!locked) return;
       checkTimer = setInterval(() => {
-        const m = metrics(),
-        reached = goTop ? m.sT <= 5 : m.sT + m.cH >= m.sH - 10;
+        const m = metrics(wrap),
+        reached = goTop ? m.sT <= 5 : m.sT + m.cH >= m.sH - (m.full ? 10 : 5);
         if (reached) unlock();
       }, 50);
     }, 100);
@@ -235,7 +271,7 @@ function SDHubGalleryPageArrowEV(arrow) {
 
   if (typeof ResizeObserver !== 'undefined') {
     const wrap = _('SDHub-Gallery-Wrapper');
-    if (wrap) new ResizeObserver(() => requestAnimationFrame(window.SDHubGalleryPageArrow)).observe(wrap);
+    if (wrap) new ResizeObserver(() => requestAnimationFrame(() => (SDHubGalleryUpdateHeight(), window.SDHubGalleryPageArrow()))).observe(wrap);
   }
 }
 
@@ -714,9 +750,13 @@ function SDHubGallerySwitchPage(tabName, direction = null, targetIndex = null) {
   requestAnimationFrame(() => {
     currentPage.classList.remove(selected);
     newPage.classList.add(selected);
-    if (direction !== null) {
-      const wrapTop = _('SDHub-Gallery-Wrapper')?.getBoundingClientRect().top ?? 0;
-      if (wrapTop < 0) window.scrollTo({ top: Math.max(0, window.scrollY + wrapTop - 12), behavior: 'instant' });
+    if (SDHubGalleryIsFullPage()) {
+      if (direction !== null) {
+        const wrapTop = _('SDHub-Gallery-Wrapper')?.getBoundingClientRect().top ?? 0;
+        if (wrapTop < 0) window.scrollTo({ top: Math.max(0, window.scrollY + wrapTop - 12), behavior: 'instant' });
+      }
+    } else {
+      wrapper.scrollTop = 0;
     }
     SDHubGalleryPageLocks[tabName] = false;
     setTimeout(() => window.SDHubGalleryPageArrow(), 0);
@@ -754,6 +794,7 @@ function SDHubGalleryTabSwitch(tabName) {
   if (tabName && tabName !== 'Search') SDHubGallerySearchState.originTab = tabName;
 
   setTimeout(() => {
+    SDHubGalleryUpdateHeight();
     window.SDHubGalleryPageArrow();
   }, 0);
 }
@@ -927,7 +968,7 @@ async function SDHubGalleryInitial(retry = 1000) {
 
     [infoCon, Spinner].forEach(el => el.classList.remove(SDHub.style));
     SDHubGalleryTabImageCounters();
-    setTimeout(() => window.SDHubGalleryPageArrow?.(), 100);
+    setTimeout(() => (SDHubGalleryUpdateHeight(), window.SDHubGalleryPageArrow?.()), 100);
     console.log('SD-Hub Gallery Loaded');
 
   } catch (err) {
@@ -1553,7 +1594,7 @@ async function SDHubGalleryRunSearch(retryCount = 0) {
 
     SDHubGalleryTabSwitch('Search');
     SDHubGalleryTabImageCounters('Search');
-    setTimeout(() => window.SDHubGalleryPageArrow?.(), 0);
+    setTimeout(() => (SDHubGalleryUpdateHeight(), window.SDHubGalleryPageArrow?.()), 0);
 
     const indexNote = newlyIndexed > 0 ? `${newlyIndexed} indexed` : 'cached',
     matchWord = images.length === 1 ? 'match' : 'matches',

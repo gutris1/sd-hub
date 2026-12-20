@@ -13,6 +13,7 @@ config = Path(basedir()) / '.sd-hub-config.json'
 
 GalleryDefault = {
     'images-per-page': 100,
+    'gallery-view': 'default',
     'thumbnail-shape': 'aspect_ratio',
     'thumbnail-position': 'center',
     'thumbnail-layout': 'masonry',
