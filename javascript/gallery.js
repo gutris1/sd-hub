@@ -322,10 +322,10 @@ async function SDHubGalleryContextMenuButton(v) {
   { img, path } = SDHubGaleryContextImage(c.includes(v));
 
   switch (v) {
-    case 'open': window.open(path, '_blank'); break;
+    case 'open': window.open(typeof SDHubGalleryViewerSrc === 'function' ? SDHubGalleryViewerSrc(path) : path, '_blank'); break;
 
     case 'download':
-      fetch(path)
+      fetch(path, { cache: 'no-cache' })
         .then(r => r.blob())
         .then(b => {
           const url = URL.createObjectURL(b), link = document.createElement('a');
@@ -340,7 +340,7 @@ async function SDHubGalleryContextMenuButton(v) {
       break;
     }
 
-    case 'info': if (img) SDHubGalleryImageInfo(img, new Event('click')); break;
+    case 'info': if (img) SDHubGalleryImageInfo(img); break;
 
     case 'viewer': SDHubGalleryDisplayImageViewer('m'); break;
 
@@ -351,6 +351,41 @@ async function SDHubGalleryContextMenuButton(v) {
 
     case 'delete': SDHubGalleryInfoPopUp('delete'); break;
   }
+}
+
+function SDHubGalleryFindImgInfoClearBtn() {
+  return $(`#${SDHub.ImgInfo}-img button[aria-label="Remove Image"]`)
+    || $(`#${SDHub.ImgInfo}-img button[aria-label="Clear"]`)
+    || $(`#${SDHub.ImgInfo}-img > div > div > div > button:nth-child(2)`)
+    || $(`.gradio-container-4-40-0 #${SDHub.ImgInfo}-img > div > div > button`)
+    || $(`#${SDHub.ImgInfo}-img .icon-button-wrapper button`);
+}
+
+async function SDHubGalleryWaitForImgInput(timeoutMs = 1500) {
+  const getInput = () => $(`#${SDHub.ImgInfo}-img input[type="file"]`) || $(`#${SDHub.ImgInfo}-img input`);
+  let input = getInput();
+  if (input) return input;
+
+  SDHubGalleryFindImgInfoClearBtn()?.click();
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    await new Promise(r => setTimeout(r, 40));
+    input = getInput();
+    if (input) return input;
+  }
+  return null;
+}
+
+function SDHubGalleryResetInfoLoad(closeRow = true) {
+  const imgInfoRow = _(`${SDHub.ImgInfo}-Row`),
+  infoCon = _('SDHub-Gallery-Info-Container');
+  if (infoCon) infoCon.style.display = '';
+  if (closeRow && imgInfoRow) {
+    imgInfoRow.classList.remove(SDHub.style);
+    imgInfoRow.style.display = '';
+    imgInfoRow.style.pointerEvents = '';
+  }
+  SDHubGalleryBlur('baygon');
 }
 
 async function SDHubGallerySendImage(v) {
@@ -364,32 +399,52 @@ async function SDHubGallerySendImage(v) {
     return;
   }
 
-  const imgInput = $(`#${SDHub.ImgInfo}-img input`),
-  infoCon = _('SDHub-Gallery-Info-Container');
+  const infoCon = _('SDHub-Gallery-Info-Container');
 
   infoCon.style.display = 'flex';
   SDHubGalleryBlur('spin');
 
-  if (imgInput) {
-    setTimeout(async () => {
-      window.SDHubGalleryDisplayImageInfo = null;
-      window.SDHubImg = path;
-      await SDHubGalleryUpdateImageInput(imgInput, path);
-    }, 100);
-
-    window.SDHubGallerySendImageInfo = () => {
-      setTimeout(() => requestAnimationFrame(() => {
-        $(`#${SDHub.ImgInfo}-SendButton > #${v}_tab`)?.click();
-        infoCon.style.display = '';
-        setTimeout(() => SDHubGalleryBlur('remove'), 200);
-      }), 100);
-    };
+  const imgInput = await SDHubGalleryWaitForImgInput();
+  if (!imgInput) {
+    console.error('SD-Hub Gallery: image input not found for send');
+    return SDHubGalleryResetInfoLoad(false);
   }
+
+  let finished = false;
+  const safety = setTimeout(() => {
+    if (!finished) {
+      finished = true;
+      console.error('SD-Hub Gallery: timed out waiting to send image');
+      SDHubGalleryResetInfoLoad(false);
+    }
+  }, 15000);
+
+  window.SDHubGallerySendImageInfo = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(safety);
+    setTimeout(() => requestAnimationFrame(() => {
+      $(`#${SDHub.ImgInfo}-SendButton > #${v}_tab`)?.click();
+      infoCon.style.display = '';
+      setTimeout(() => SDHubGalleryBlur('remove'), 200);
+    }), 100);
+  };
+
+  setTimeout(async () => {
+    window.SDHubGalleryDisplayImageInfo = null;
+    const fetchPath = typeof SDHubGalleryViewerSrc === 'function' ? SDHubGalleryViewerSrc(path) : path;
+    window.SDHubImg = fetchPath;
+    const ok = await SDHubGalleryUpdateImageInput(imgInput, fetchPath);
+    if (!ok && !finished) {
+      finished = true;
+      clearTimeout(safety);
+      SDHubGalleryResetInfoLoad(false);
+    }
+  }, 100);
 }
 
 async function SDHubGalleryImageInfo(img, fromViewer = false) {
   const imgInfoRow = _(`${SDHub.ImgInfo}-Row`),
-  imgInput = imgInfoRow.querySelector(`#${SDHub.ImgInfo}-img input`),
   infoCon = _('SDHub-Gallery-Info-Container');
 
   infoCon.style.display = imgInfoRow.style.display = 'flex';
@@ -397,35 +452,59 @@ async function SDHubGalleryImageInfo(img, fromViewer = false) {
   imgInfoRow.focus();
   if (!fromViewer) SDHubGalleryBlur('spin');
 
-  if (imgInput) {
-    setTimeout(async () => {
-      window.SDHubGallerySendImageInfo = null;
-      window.SDHubImagePath = window.SDHubImg = fromViewer ? img.src : img.getAttribute('data-image');
-      await SDHubGalleryUpdateImageInput(imgInput, window.SDHubImagePath);
-    }, 100);
-
-    window.SDHubGalleryDisplayImageInfo = () => {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        imgInfoRow.classList.add(SDHub.style);
-        infoCon.style.display = '';
-
-        fromViewer && setTimeout(window.SDHubGalleryImageViewerExit, 150);
-        setTimeout(() => SDHubGalleryBlur('remove'), 100);
-        setTimeout(() => imgInfoRow.style.pointerEvents = '', 300);
-        setTimeout(() => {
-          imgInfoRow.onkeydown = (e) => {
-            if (SDHubGalleryImageViewer) return;
-            if (e.key === 'Escape') return (e.preventDefault(), e.stopPropagation(), window.SDHubGalleryCloseImageInfo());
-            if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
-              const el = _(`${SDHub.ImgInfo}-Output-Panel`),
-              s = e.key === 'ArrowUp' ? 0 : e.key === 'ArrowDown' ? el.scrollHeight : null;
-              if (s !== null) (e.preventDefault(), el.scrollTo({ top: s, behavior: 'smooth' }));
-            }
-          };
-        }, 400);
-      }));
-    };
+  const imgInput = await SDHubGalleryWaitForImgInput();
+  if (!imgInput) {
+    console.error('SD-Hub Gallery: image input not found for image info');
+    return SDHubGalleryResetInfoLoad(true);
   }
+
+  let displayed = false;
+  const safety = setTimeout(() => {
+    if (!displayed) {
+      displayed = true;
+      console.error('SD-Hub Gallery: timed out loading image info');
+      SDHubGalleryResetInfoLoad(true);
+    }
+  }, 15000);
+
+  window.SDHubGalleryDisplayImageInfo = () => {
+    if (displayed) return;
+    displayed = true;
+    clearTimeout(safety);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      imgInfoRow.classList.add(SDHub.style);
+      infoCon.style.display = '';
+
+      fromViewer && setTimeout(() => window.SDHubGalleryImageViewerExit?.(), 150);
+      setTimeout(() => SDHubGalleryBlur('remove'), 100);
+      setTimeout(() => imgInfoRow.style.pointerEvents = '', 300);
+      setTimeout(() => {
+        imgInfoRow.onkeydown = (e) => {
+          if (SDHubGalleryImageViewer) return;
+          if (e.key === 'Escape') return (e.preventDefault(), e.stopPropagation(), window.SDHubGalleryCloseImageInfo());
+          if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+            const el = _(`${SDHub.ImgInfo}-Output-Panel`),
+            s = e.key === 'ArrowUp' ? 0 : e.key === 'ArrowDown' ? el.scrollHeight : null;
+            if (s !== null) (e.preventDefault(), el.scrollTo({ top: s, behavior: 'smooth' }));
+          }
+        };
+      }, 400);
+    }));
+  };
+
+  setTimeout(async () => {
+    window.SDHubGallerySendImageInfo = null;
+    const cleanPath = fromViewer ? (img.getAttribute('data-image') || img.src.split('?')[0]) : img.getAttribute('data-image');
+    const fetchPath = fromViewer ? img.src : (typeof SDHubGalleryViewerSrc === 'function' ? SDHubGalleryViewerSrc(cleanPath) : cleanPath);
+    window.SDHubImagePath = cleanPath;
+    window.SDHubImg = fetchPath;
+    const ok = await SDHubGalleryUpdateImageInput(imgInput, fetchPath);
+    if (!ok && !displayed) {
+      displayed = true;
+      clearTimeout(safety);
+      SDHubGalleryResetInfoLoad(true);
+    }
+  }, 100);
 }
 
 async function SDHubGalleryDeleteImage() {
@@ -434,7 +513,7 @@ async function SDHubGalleryDeleteImage() {
   TabWrap = _('SDHub-Gallery-Tab-Wrapper'),
   img = TabWrap.querySelector(`.sdhub-gallery-tab-container.active img[data-image='${window.SDHubImagePath}']`) || TabWrap.querySelector(`img[data-image='${window.SDHubImagePath}']`),
   path = decodeURIComponent(img?.getAttribute('data-image')?.replace(`${SDHub.GalleryBase}-image=`, '')),
-  thumb = decodeURIComponent(img?.getAttribute('src')?.replace(`${SDHub.GalleryBase}-thumb=`, '')),
+  thumb = decodeURIComponent((img?.getAttribute('src') || '').replace(`${SDHub.GalleryBase}-thumb=`, '').split('?')[0]),
   perma = window.SDHubGallerySettings?.['single-delete-permanent'] ?? false;
 
   try {
@@ -877,9 +956,7 @@ function SDHubCreateGallery() {
     imgInfoRow.append(SDHubGallery.querySelector(`#${SDHub.ImgInfo}-Arrow-Button`));
 
     window.SDHubGalleryCloseImageInfo = () => {
-      const gr3 = $(`#${SDHub.ImgInfo}-img > div > div > div > button:nth-child(2)`),
-      gr4 = $(`.gradio-container-4-40-0 #${SDHub.ImgInfo}-img > div > div > button`),
-      btn = gr3 || gr4;
+      const btn = SDHubGalleryFindImgInfoClearBtn();
       document.body.classList.remove(SDHub.noScroll);
       imgInfoRow.classList.remove(SDHub.style);
       imgInfoRow.onkeydown = window.SDHubGalleryDisplayImageInfo = window.SDHubGallerySendImageInfo = null;
@@ -926,9 +1003,23 @@ async function SDHubGalleryNewImage(images) {
     const gallery = new Map();
 
     for (const { path, thumb, name } of images) {
-      if (SDHubGalleryNewImgSrc.has(path)) continue;
-      SDHubGalleryNewImgSrc.add(path);
-      new Image().src = path;
+      const dedupKey = thumb || path;
+      if (SDHubGalleryNewImgSrc.has(dedupKey)) continue;
+      SDHubGalleryNewImgSrc.add(dedupKey);
+      const ver = thumb && thumb.includes('?') ? thumb.slice(thumb.indexOf('?')) : '';
+      new Image().src = ver && !path.includes('?') ? `${path}${ver}` : path;
+
+      const TabWrap = _('SDHub-Gallery-Tab-Wrapper');
+      TabWrap?.querySelectorAll(`img[data-image='${path}']`).forEach(el => {
+        const box = el.closest('.sdhub-gallery-img-box');
+        if (!box) return;
+        if (box.closest('#SDHub-Gallery-Favorites-Tab-Container')) {
+          el.dataset.ver = ver;
+          el.src = thumb;
+        } else {
+          box.remove();
+        }
+      });
 
       const tab = SDHubGalleryTabList.find(t => path.includes(`/${t}/`));
       const whichGallery =
@@ -992,20 +1083,60 @@ async function SDHubGalleryGetNewImage(whichGallery, imagesToAdd = []) {
 
 async function SDHubGalleryParser() {
   const rawOutput = $(`#${SDHub.ImgInfo}-Geninfo textarea`),
-  outputHTML  = _(`${SDHub.ImgInfo}-Output-HTML`),
-  img = $(`#${SDHub.ImgInfo}-img img`);
+  outputHTML  = _(`${SDHub.ImgInfo}-Output-HTML`);
 
-  if (!img) return void (outputHTML.innerHTML = await SharedPlainTextToHTML('SDHubGallery', ''));
+  let img = $(`#${SDHub.ImgInfo}-img img`);
+  if (!img && (window.SDHubGalleryDisplayImageInfo || window.SDHubGallerySendImageInfo)) {
+    for (let i = 0; i < 15 && !img; i++) {
+      await new Promise(r => setTimeout(r, 40));
+      img = $(`#${SDHub.ImgInfo}-img img`);
+    }
+  }
+
+  if (!img) {
+    if (outputHTML) outputHTML.innerHTML = await SharedPlainTextToHTML('SDHubGallery', '');
+    return;
+  }
+
+  let shown = false;
+  const reveal = () => {
+    if (shown) return;
+    shown = true;
+    img.style.opacity = '1';
+    setTimeout(() => window.SDHubGalleryDisplayImageInfo?.(), 100);
+  };
 
   img.onclick = img.onauxclick = e => (e.button === 0 || e.button === 1) && (e.preventDefault(), SDHubGalleryDisplayImageViewer('s'));
-  img.onload = () => (img.style.opacity = '1', setTimeout(() => window.SDHubGalleryDisplayImageInfo(), 100));
+  img.onload = reveal;
+  img.onerror = reveal;
 
-  const output = await SharedImageParser(img);
-  window.SDHubGalleryRawImageInfo = rawOutput.value = output;
-  updateInput(rawOutput);
+  let output = '';
+  try {
+    output = await SharedImageParser(img);
+  } catch (err) {
+    console.error('SD-Hub Gallery Parser Error:', err);
+    output = 'Nothing To Read Here';
+  }
+
+  if (rawOutput) {
+    window.SDHubGalleryRawImageInfo = rawOutput.value = output;
+    updateInput(rawOutput);
+  }
   setTimeout(() => window.SDHubGallerySendImageInfo?.(), 200);
-  outputHTML.innerHTML = await SharedPlainTextToHTML('SDHubGallery', output);
+  if (outputHTML) {
+    try {
+      outputHTML.innerHTML = await SharedPlainTextToHTML('SDHubGallery', output);
+    } catch (err) {
+      console.error('SD-Hub Gallery HTML Render Error:', err);
+    }
+  }
   window.SDHubImg = null;
+
+  if (img.complete && img.naturalWidth > 0) {
+    reveal();
+  } else {
+    setTimeout(reveal, 1000);
+  }
 }
 
 function SDHubGallerySendButton(id) {

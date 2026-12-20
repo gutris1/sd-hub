@@ -50,7 +50,9 @@ body.sdhub-body-no-scrolling {
 }
 
 #SDHub-ImgInfo-img > div > div > div > button:nth-child(2),
-.gradio-container-4-40-0 #SDHub-ImgInfo-img > div > div > button {
+.gradio-container-4-40-0 #SDHub-ImgInfo-img > div > div > button,
+#SDHub-ImgInfo-img button[aria-label="Remove Image"],
+#SDHub-ImgInfo-img button[aria-label="Clear"] {
   display: none;
 }
 
@@ -2727,6 +2729,36 @@ body.sdhub-body-no-scrolling {
 
 /* ############################################################################################################ */
 
+#SDHub-Gallery-Refresh-Button {
+  align-items: center;
+  justify-content: center;
+  right: 46px;
+  color: var(--primary-400);
+  transition: .25s ease !important;
+}
+
+#SDHub-Gallery-Refresh-Button svg {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 0 2px #000);
+  transition: transform .35s ease, filter .25s ease;
+}
+
+#SDHub-Gallery-Refresh-Button:hover svg {
+  transform: rotate(90deg) scale(1.08);
+  filter: drop-shadow(0 0 4px var(--primary-400));
+}
+
+#SDHub-Gallery-Refresh-Button.sdhub-refreshing {
+  pointer-events: none;
+  opacity: .8;
+}
+
+#SDHub-Gallery-Refresh-Button.sdhub-refreshing svg {
+  animation: sdhub-spinner .9s linear infinite;
+  filter: drop-shadow(0 0 6px var(--primary-400));
+}
+
 #SDHub-Gallery-Search-Toggle-Button {
   align-items: center;
   justify-content: center;
@@ -3113,7 +3145,7 @@ body.sdhub-body-no-scrolling {
 
 @media (max-width: 600px) {
   #SDHub-Gallery-Tab-Button-Row {
-    padding: 0 46px 0 94px;
+    padding: 0 90px 0 94px;
   }
 
   #SDHub-Gallery-ImgChest-Column {

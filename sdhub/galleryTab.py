@@ -43,14 +43,20 @@ ws = set()
 imgList = []
 imgList_List = threading.Event()
 Thumbnails = {}
+ThumbMtimes = {}
 PromptCache = {}
 PromptCacheLock = threading.Lock()
+RefreshLock = threading.Lock()
+_initial_served = False
 
 def _rawpath(path):
     return path.absolute().as_posix() if sys.platform == 'win32' else str(path.absolute())
 
 def _path(path):
     return quote(_rawpath(path))
+
+def _thumb_key(path: Path) -> str:
+    return f"{_path(path)}.jpeg"
 
 def _outpath():
     dates = re.compile(r'\d{2}-\d{2}-\d{4}')
@@ -67,22 +73,47 @@ def _outpath():
 
     return outdir_samples, outdir_grids, outdir_extras, outpath
 
-def _img():
-    _, _, outdir_extras, outpath = _outpath()
-
-    def listing():
+def _scan_images():
+    with RefreshLock:
+        _, _, outdir_extras, outpath = _outpath()
         dirs = [d for d in outpath if d.exists() and d.is_dir()]
+        seen = set()
         f = []
 
         for d in dirs:
-            if d in outdir_extras: f.extend([p for p in d.glob('*') if p.suffix.lower() in imgEXT])
-            else: f.extend([p for p in d.rglob('*') if p.suffix.lower() in imgEXT])
+            it = d.glob('*') if d in outdir_extras else d.rglob('*')
+            for p in it:
+                if p.suffix.lower() not in imgEXT:
+                    continue
+                rp = _rawpath(p)
+                if rp not in seen and p.is_file():
+                    seen.add(rp)
+                    f.append(p)
 
-        f.sort(key=lambda p: p.stat().st_mtime_ns)
+        def _safe_mtime(p):
+            try:
+                return p.stat().st_mtime_ns
+            except OSError:
+                return 0
+
+        f.sort(key=_safe_mtime)
         _thumb(f)
+
+        valid_thumbs = {_thumb_key(p) for p in f}
+        for k in list(Thumbnails.keys()):
+            if k not in valid_thumbs:
+                Thumbnails.pop(k, None)
+                ThumbMtimes.pop(k, None)
+
+        with PromptCacheLock:
+            for k in list(PromptCache.keys()):
+                if k not in seen:
+                    PromptCache.pop(k, None)
 
         r = []
         for fp in f:
+            if not fp.is_file():
+                continue
             src = str(fp.parent)
             if src == opts.outdir_save: query = '?save'
             elif src == opts.outdir_init_images: query = '?init'
@@ -98,26 +129,32 @@ def _img():
         imgList.clear()
         imgList.extend(r)
         imgList_List.set()
+        return len(r)
 
-    threading.Thread(target=listing, daemon=True).start()
+def _img():
+    threading.Thread(target=_scan_images, daemon=True).start()
 
 def _thumb(fp, size=512):
     def resize(path):
         try:
             if not path.exists(): return None
 
-            k = f"{_path(path.with_suffix(''))}.jpeg"
-            if k in Thumbnails: return Thumbnails[k]
+            k = _thumb_key(path)
+            st = path.stat()
+            sig = (st.st_mtime_ns, st.st_size)
+            if k in Thumbnails and ThumbMtimes.get(k) == sig:
+                return Thumbnails[k]
 
-            img = Image.open(path)
-            if img.format == 'JPEG': img.draft('RGB', (size, size))
-            if img.mode == 'RGBA': img = img.convert('RGB')
+            with Image.open(path) as src:
+                if src.format == 'JPEG': src.draft('RGB', (size, size))
+                img = src.convert('RGB') if src.mode != 'RGB' else src
 
-            img.thumbnail((size, size), Image.BILINEAR)
-            out = BytesIO()
-            img.save(out, format='JPEG', quality=70)
-            thumb = out.getvalue()
+                img.thumbnail((size, size), Image.BILINEAR)
+                out = BytesIO()
+                img.save(out, format='JPEG', quality=70)
+                thumb = out.getvalue()
             Thumbnails[k] = thumb
+            ThumbMtimes[k] = sig
             return thumb
 
         except Exception as e:
@@ -130,9 +167,14 @@ def _thumb(fp, size=512):
     else: return resize(fp)
 
 def _entry(fp, query=''):
+    try:
+        st = fp.stat()
+        ver = f'?v={st.st_mtime_ns}_{st.st_size}'
+    except OSError:
+        ver = ''
     return {
         'path': f'{BASE}-image={_path(fp)}{query}',
-        'thumb': f'{BASE}-thumb={_path(fp.with_suffix(""))}.jpeg',
+        'thumb': f'{BASE}-thumb={_thumb_key(fp)}{ver}',
         'name': fp.name,
     }
 
@@ -486,47 +528,83 @@ def GalleryApp(_: gr.Blocks, app: FastAPI):
         'Expires': (datetime.now() + timedelta(days=365)).strftime('%a, %d %b %Y %H:%M:%S GMT')
     }
 
+    no_cache_headers = {'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0'}
+
+    def _build_initial_payload():
+        i, f = [], []
+        fl = fav.get(fap, [])
+
+        for img in list(imgList):
+            r = _rawpath(Path(unquote(img['path'].split('=', 1)[-1].split('?')[0])))
+            c = img.copy()
+            fp = Path(r)
+
+            if not fp.exists(): continue
+
+            if r in fl:
+                if '?favorite' not in c['path'] and '&favorite' not in c['path']: c['path'] += '&favorite' if '?' in c['path'] else '?favorite'
+                f.append(c)
+
+            else: c['path'] = re.sub(r'(\?|&)favorite', '', c['path'])
+
+            i.append(c)
+
+        pf = {_rawpath(Path(unquote(img['path'].split('=', 1)[-1].split('?')[0]))): img for img in f}
+        f = [pf[p] for p in fl if p in pf]
+
+        return {'images': i, 'favorites': f}
+
     @app.get(BASE + '-initial')
-    async def _():
+    async def _(req: Request):
+        global _initial_served
         try:
-            r = await asyncio.to_thread(imgList_List.wait, 3)
-            if not r: return {'status': 'waiting'}
+            force_refresh = req.query_params.get('refresh') == '1'
+            if (force_refresh or _initial_served) and imgList_List.is_set():
+                await asyncio.to_thread(_scan_images)
+            else:
+                ready = await asyncio.to_thread(imgList_List.wait, 3)
+                if not ready:
+                    return responses.JSONResponse({'status': 'waiting'}, headers=no_cache_headers)
+                _initial_served = True
 
-            i, f = [], []
-            fl = fav.get(fap, [])
-
-            for img in imgList:
-                r = _rawpath(Path(unquote(img['path'].split('=', 1)[-1].split('?')[0])))
-                c = img.copy()
-                fp = Path(r)
-
-                if not fp.exists(): continue
-
-                if r in fl:
-                    if '?favorite' not in c['path'] and '&favorite' not in c['path']: c['path'] += '&favorite' if '?' in c['path'] else '?favorite'
-                    f.append(c)
-
-                else: c['path'] = re.sub(r'(\?|&)favorite', '', c['path'])
-
-                i.append(c)
-
-            pf = {_rawpath(Path(unquote(img['path'].split('=', 1)[-1].split('?')[0]))): img for img in f}
-            f = [pf[p] for p in fl if p in pf]
-
-            return {'images': i, 'favorites': f}
+            return responses.JSONResponse(_build_initial_payload(), headers=no_cache_headers)
 
         except Exception as e:
-            return responses.JSONResponse(status_code=500, content={'error': 'Server error', 'detail': str(e)})
+            return responses.JSONResponse(status_code=500, content={'error': 'Server error', 'detail': str(e)}, headers=no_cache_headers)
+
+    @app.post(BASE + '-refresh')
+    async def _():
+        global _initial_served
+        try:
+            count = await asyncio.to_thread(_scan_images)
+            _initial_served = True
+            payload = _build_initial_payload()
+            return responses.JSONResponse({'status': 'ok', 'count': count, **payload}, headers=no_cache_headers)
+        except Exception as e:
+            return responses.JSONResponse(status_code=500, content={'status': 'error', 'detail': str(e)}, headers=no_cache_headers)
 
     @app.get(BASE + '-thumb={img:path}')
-    async def _(img: Path):
-        return responses.Response(content=Thumbnails.get(_path(img)), headers=headers, media_type='image/jpeg')
+    async def _(img: str, req: Request):
+        raw_img = unquote(img)
+        p = Path(raw_img)
+        k = _path(p)
+        data = Thumbnails.get(k)
+        if data is None and raw_img.endswith('.jpeg'):
+            orig = Path(raw_img[:-5])
+            if orig.is_file():
+                data = await asyncio.to_thread(_thumb, orig)
+        if data is None:
+            return responses.JSONResponse(status_code=404, content={'error': 'Thumbnail not found'}, headers=no_cache_headers)
+        thumb_headers = headers if req.query_params.get('v') else {'Cache-Control': 'no-cache'}
+        return responses.Response(content=data, headers=thumb_headers, media_type='image/jpeg')
 
     @app.get(BASE + '-image={img:path}')
     async def _(img: str):
         fp = Path(unquote(img))
+        if not fp.is_file():
+            return responses.JSONResponse(status_code=404, content={'error': 'Image not found'}, headers=no_cache_headers)
         media_type, _ = mimetypes.guess_type(fp)
-        return responses.FileResponse(fp, headers=headers, media_type=media_type)
+        return responses.FileResponse(fp, headers={'Cache-Control': 'no-cache'}, media_type=media_type)
 
     @app.post(BASE + '-favorite')
     async def _(req: Request):
@@ -549,7 +627,9 @@ def GalleryApp(_: gr.Blocks, app: FastAPI):
     def deleting(path: Path, thumb: Path, perm: bool):
         try:
             if path.exists(): path.unlink() if perm else send2trash(path)
-            Thumbnails.pop(thumb, None)
+            tk = _thumb_key(path)
+            Thumbnails.pop(tk, None)
+            ThumbMtimes.pop(tk, None)
             with PromptCacheLock:
                 PromptCache.pop(_rawpath(path), None)
             imgList[:] = [img for img in imgList if unquote(img['path'].split('-image=')[-1].split('?')[0]) != path.as_posix()]
@@ -846,6 +926,10 @@ class GalleryWS:
             fp = Path(p)
             await asyncio.to_thread(_thumb, fp)
             r = _entry(fp)
+            rp = _rawpath(fp)
+            with PromptCacheLock:
+                PromptCache.pop(rp, None)
+            imgList[:] = [item for item in imgList if _entry_rawpath(item) != rp]
             imgList.append(r)
             imgList_List.set()
 
