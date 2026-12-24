@@ -1,5 +1,12 @@
 let SDHubGalleryImageViewer = null;
 
+function SDHubGalleryViewerSrc(path) {
+  if (!path || path.includes('?')) return path;
+  const el = $(`.sdhub-gallery-tab-container.active img[data-image='${path}']`) || $(`img[data-image='${path}']`);
+  const v = el?.dataset?.ver || '';
+  return v ? `${path}${v}` : path;
+}
+
 function SDHubGalleryDisplayImageViewer(mode, skip = false) {
   const lightBox = _(SDHub.ImgViewer),
   imgWrapper = lightBox.querySelector(`#${SDHub.ImgViewer}-Wrapper`),
@@ -19,7 +26,7 @@ function SDHubGalleryDisplayImageViewer(mode, skip = false) {
     img = _(`${SDHub.ImgViewer}-img`);
   } else {
     imgWrapper.querySelectorAll('img').forEach(img => img.remove());
-    img = SDHubEL('img', { id: `${SDHub.ImgViewer}-img`, src: window.SDHubImagePath });
+    img = SDHubEL('img', { id: `${SDHub.ImgViewer}-img`, src: SDHubGalleryViewerSrc(window.SDHubImagePath), dataset: { image: window.SDHubImagePath } });
     imgWrapper.append(img);
   }
 
@@ -67,7 +74,7 @@ function SDHubGallerySwitchImage() {
   window.SDHubImagePath = window.SDHubImageList[window.SDHubImageIndex];
 
   const imgWrapper = _(`${SDHub.ImgViewer}-Wrapper`),
-  img = SDHubEL('img', { id: `${SDHub.ImgViewer}-img`, src: window.SDHubImagePath, class: 'sdhub-gallery-img-0' });
+  img = SDHubEL('img', { id: `${SDHub.ImgViewer}-img`, src: SDHubGalleryViewerSrc(window.SDHubImagePath), dataset: { image: window.SDHubImagePath }, class: 'sdhub-gallery-img-0' });
 
   setTimeout(() => {
     imgWrapper.querySelectorAll('img').forEach(img => img.remove());

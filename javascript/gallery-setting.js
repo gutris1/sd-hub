@@ -13,8 +13,12 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
   };
 
   const applied = `${SDHub.setting}-applied`,
+  tr = (key, fallback) => {
+    const val = SDHubGetTranslation(key);
+    return val === key ? (fallback ?? key) : val;
+  },
 
-  createSelection = ({ id, labelText, options, selected, onChange }) => {
+  createSelection = ({ id, labelText, labelFallback, titleFallback, options, optionLabels = {}, selected, onChange }) => {
     const i = `${SDHub.Setting}-${id}`,
     inputClass = id.toLowerCase().split('-').slice(-2).join('-'),
     sc = `${SDHub.setting}-selected`,
@@ -22,7 +26,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
 
     selectionWrapper = SDHubEL('div', { class: `${SDHub.setting}-wrapper-selection` }),
     selection = options.slice(0, 2).map(v => {
-      const el = SDHubEL('div', { class: `${SDHub.setting}-selection`, text: SDHubGetTranslation(v), dataset: { selected: v } });
+      const el = SDHubEL('div', { class: `${SDHub.setting}-selection`, text: tr(v, optionLabels[v]), dataset: { selected: v } });
       if (v === selected) el.classList.add(sc, c);
       selectionWrapper.appendChild(el);
       return el;
@@ -33,7 +37,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
     return SDHubEL('div', {
       id: i,
       class: `${SDHub.setting}-box`,
-      title: SDHubGetTranslation(`${labelText}_title`),
+      title: tr(`${labelText}_title`, titleFallback),
       onclick: (e) => {
         const parent = e.currentTarget;
         if (parent.classList.contains(`${SDHub.setting}-disable`)) return;
@@ -48,7 +52,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
         onChange?.(nv.dataset.selected);
       },
       append: [
-        SDHubEL('label', { id: `${i}-Label`, class: `${SDHub.setting}-label`, text: SDHubGetTranslation(labelText) }),
+        SDHubEL('label', { id: `${i}-Label`, class: `${SDHub.setting}-label`, text: tr(labelText, labelFallback) }),
         SDHubEL('div', { id: `${i}-Wrapper`, class: `${SDHub.setting}-wrapper`, append: [selectionWrapper] }),
         input
       ]
@@ -132,6 +136,15 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
   SettingBox = SDHubEL('div', { id: `${SDHub.Setting}-Box`, append: [SettingFrame, SettingWrapper, SettingNav], oncontextmenu: (e) => e.preventDefault() }),
 
   pageLimiter = createInputNumber({ id: 'Page-Limiter', labelText: 'images_per_page', min: 10, max: 1000, defaultValue: 10 }),
+  galleryView = createSelection({
+    id: 'Gallery-View',
+    labelText: 'gallery_view',
+    labelFallback: 'Gallery View',
+    titleFallback: 'Switch between default scrollable gallery box and full-page view',
+    options: ['default', 'full_page'],
+    optionLabels: { default: 'Default', full_page: 'Full Page' },
+    selected: 'default'
+  }),
   thumbnailShape = createSelection({ id: 'Thumbnail-Shape', labelText: 'thumbnail_shape', options: ['aspect_ratio', 'square'], selected: 'aspect_ratio', onChange: window.SDHubGalleryThumbnailShapeClick }),
   thumbnailPosition = createSelection({ id: 'Thumbnail-Position', labelText: 'thumbnail_position', options: ['center', 'top'], selected: 'center' }),
   thumbnailLayout = createSelection({ id: 'Thumbnail-Layout', labelText: 'thumbnail_layout', options: ['masonry', 'uniform'], selected: 'masonry' }),
@@ -146,7 +159,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
   warningBatch = createCheckbox({ id: 'Warning-Delete-Batch', labelText: 'batch_delete_suppress_warning', defaultValue: false }),
   warningSwitchTab = createCheckbox({ id: 'Warning-Switching-Tab', labelText: 'switch_tab_suppress_warning', defaultValue: false });
 
-  SettingPage1.append(pageLimiter, thumbnailShape, thumbnailPosition, thumbnailLayout, thumbnailSize, showFilename, showButtons);
+  SettingPage1.append(pageLimiter, galleryView, thumbnailShape, thumbnailPosition, thumbnailLayout, thumbnailSize, showFilename, showButtons);
   SettingPage2.append(imageInfoLayout, deleteSingle, warningSingle, deleteBatch, warningBatch, warningSwitchTab);
   Setting.append(SettingBox);
 
@@ -157,6 +170,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
     q = id => _(`${SDHub.Setting}-${id}-Input`),
 
     pageLimiter = parseInt(q('Page-Limiter').value, 10),
+    galleryView = q('Gallery-View').dataset.selected,
     thumbnailShape = q('Thumbnail-Shape').dataset.selected,
     thumbnailPosition = q('Thumbnail-Position').dataset.selected,
     thumbnailLayout = q('Thumbnail-Layout').dataset.selected,
@@ -173,6 +187,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
 
     window.SDHubGallerySettings = {
       'images-per-page': pageLimiter,
+      'gallery-view': galleryView,
       'thumbnail-shape': thumbnailShape,
       'thumbnail-position': thumbnailPosition,
       'thumbnail-layout': thumbnailLayout,
@@ -190,7 +205,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
 
     SDHubGalleryChangeSettings(
       thumbnailShape, thumbnailPosition, thumbnailLayout,
-      thumbnailSize, showFilename, showButtons, imageInfoLayout
+      thumbnailSize, showFilename, showButtons, imageInfoLayout, galleryView
     );
 
     if (pageLimiter !== SDHubGalleryPageLimit) {
@@ -282,7 +297,7 @@ function SDHubGalleryCreateSetting(SettingButton, Setting) {
     [rightNav, leftNav].forEach(nav => nav.classList.remove(navON, navRot));
     [Setting, SettingBox].forEach(l => l.classList.remove(SDHub.style));
     SettingButton.style.transform = '';
-    setTimeout(() => (Setting.style.display = '', SettingPageWrap.classList.remove(SDHub.style)), 200);
+    setTimeout(() => (Setting.style.display = '', SettingPageWrap.classList.remove(SDHub.style), window.SDHubGalleryUpdateHeight?.(), window.SDHubGalleryPageArrow?.()), 200);
   }
 
   function animBox() {
@@ -314,7 +329,7 @@ async function SDHubGalleryLoadSettings() {
   const v = await (await fetch(`${SDHub.GalleryBase}-load-setting`)).json(),
 
   keys = [
-    'images-per-page', 'thumbnail-shape', 'thumbnail-position', 'thumbnail-layout',
+    'images-per-page', 'gallery-view', 'thumbnail-shape', 'thumbnail-position', 'thumbnail-layout',
     'thumbnail-size', 'show-filename', 'show-buttons', 'image-info-layout',
     'single-delete-permanent', 'single-delete-suppress-warning',
     'batch-delete-permanent', 'batch-delete-suppress-warning',
@@ -328,7 +343,7 @@ async function SDHubGalleryLoadSettings() {
   ]),
 
   settings = Object.fromEntries(keys.map(k => {
-    const f = bool.has(k) ? false : v[k];
+    const f = bool.has(k) ? false : k === 'gallery-view' ? 'default' : v[k];
     return [k, v[k] !== undefined ? v[k] : f];
   }));
 
@@ -339,7 +354,8 @@ async function SDHubGalleryLoadSettings() {
   SDHubGalleryChangeSettings(
     settings['thumbnail-shape'], settings['thumbnail-position'], settings['thumbnail-layout'],
     parseInt(settings['thumbnail-size'], 10),
-    settings['show-filename'], settings['show-buttons'], settings['image-info-layout']
+    settings['show-filename'], settings['show-buttons'], settings['image-info-layout'],
+    settings['gallery-view']
   );
 
   ['Page-Limiter', 'Thumbnail-Size'].forEach(id => {
@@ -378,6 +394,7 @@ function SDHubGalleryApplySettings() {
   warningSwitchTab.checked = v['switch-tab-suppress-warning'] ?? false;
 
   const settingList = {
+    [`${SDHub.Setting}-Gallery-View`]: v['gallery-view'] ?? 'default',
     [`${SDHub.Setting}-Thumbnail-Shape`]: v['thumbnail-shape'],
     [`${SDHub.Setting}-Thumbnail-Position`]: v['thumbnail-position'],
     [`${SDHub.Setting}-Thumbnail-Layout`]: v['thumbnail-layout'],
@@ -403,8 +420,19 @@ function SDHubGalleryApplySettings() {
   setTimeout(() => window.SDHubGalleryThumbnailShapeClick(), 0);
 }
 
-function SDHubGalleryChangeSettings(thumbnailShape, thumbnailPosition, thumbnailLayout, thumbnailSize, showFilename, showButtons, imageInfoLayout) {
-  const imgInfoRow = _(`${SDHub.ImgInfo}-Row`);
+function SDHubGalleryChangeSettings(thumbnailShape, thumbnailPosition, thumbnailLayout, thumbnailSize, showFilename, showButtons, imageInfoLayout, galleryView = 'default') {
+  const imgInfoRow = _(`${SDHub.ImgInfo}-Row`),
+  GalleryWrap = _('SDHub-Gallery-Wrapper'),
+  wasFull = GalleryWrap?.classList.contains('sdhub-gallery-full-page'),
+  isFull = galleryView === 'full_page';
+
+  GalleryWrap?.classList.toggle('sdhub-gallery-full-page', isFull);
+  if (wasFull && !isFull && window.scrollY > 0) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  if (!isFull) {
+    requestAnimationFrame(() => window.SDHubGalleryUpdateHeight?.());
+  }
   const add = (id, css) => {
     _(id)?.remove();
     const style = Object.assign(document.createElement('style'), { id, textContent: css });
@@ -478,7 +506,7 @@ function SDHubGalleryChangeSettings(thumbnailShape, thumbnailPosition, thumbnail
     : remove('SDHub-Gallery-Show-Buttons-ON');
 
   imgInfoRow?.classList.toggle('sdhub-imginfo-side-by-side', imageInfoLayout === 'side_by_side');
-  setTimeout(() => (window.SDHubGalleryPageArrow(), window.SDHubGalleryThumbnailShapeClick()), 0);
+  setTimeout(() => (window.SDHubGalleryUpdateHeight?.(), window.SDHubGalleryPageArrow?.(), window.SDHubGalleryThumbnailShapeClick?.()), 0);
 }
 
 function SDHubGalleryRePages(targetTab = null) {
