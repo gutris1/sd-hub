@@ -803,6 +803,11 @@ function SDHubGalleryTabSwitch(tabName) {
   if (Btn) Btn.classList.add('selected');
   if (tabName && tabName !== 'Search') SDHubGallerySearchState.originTab = tabName;
 
+  if (SDHubGalleryIsFullPage()) {
+    const wrapTop = _('SDHub-Gallery-Wrapper')?.getBoundingClientRect().top ?? 0;
+    if (wrapTop < 0) window.scrollTo({ top: Math.max(0, window.scrollY + wrapTop - 12), behavior: 'instant' });
+  }
+
   setTimeout(() => {
     SDHubGalleryUpdateHeight();
     window.SDHubGalleryPageArrow();

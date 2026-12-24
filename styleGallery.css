@@ -807,6 +807,20 @@ body.sdhub-body-no-scrolling {
   background: var(--sdhub-gallery-tab-background);
 }
 
+#SDHub-Gallery-Wrapper.sdhub-gallery-full-page {
+  overflow: visible;
+}
+
+#SDHub-Gallery-Wrapper.sdhub-gallery-full-page #SDHub-Gallery-Tab-Button-Row {
+  position: sticky !important;
+  top: 4px !important;
+  z-index: 20;
+}
+
+#SDHub-Gallery-Wrapper.sdhub-gallery-full-page #SDHub-Gallery-Tab-Button-Row.sdhub-style {
+  box-shadow: var(--a), 0 4px 18px rgb(0 0 0 / 75%);
+}
+
 #SDHub-Gallery-Wrapper.sdhub-gallery-full-page #SDHub-Gallery-Tab-Wrapper .sdhub-gallery-page-wrapper {
   height: auto;
   max-height: none;
@@ -834,11 +848,19 @@ body.sdhub-body-no-scrolling {
   height: 42px;
 }
 
-#SDHub-Gallery-Wrapper.sdhub-gallery-full-page .sdhub-gallery-arrow-scroll {
+#SDHub-Gallery-Wrapper.sdhub-gallery-full-page #SDHub-Gallery-Page-Arrow-Wrapper .sdhub-gallery-arrow-scroll {
   width: 100%;
   height: 100%;
   box-shadow: var(--sdhub-shadow-2), 0 4px 14px rgb(0 0 0 / 75%);
   background: var(--sdhub-gallery-tab-background);
+}
+
+#SDHub-Gallery-Wrapper.sdhub-gallery-full-page #SDHub-Gallery-Batch-Box {
+  z-index: 26;
+}
+
+#SDHub-Gallery-Wrapper.sdhub-gallery-full-page #SDHub-Gallery-Tab-Layer {
+  z-index: 30;
 }
 
 .sdhub-gallery-page-nav .sdhub-gallery-page-nav-button {
@@ -2729,7 +2751,7 @@ body.sdhub-body-no-scrolling {
 
 /* ############################################################################################################ */
 
-#SDHub-Gallery-Refresh-Button {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Refresh-Button {
   align-items: center;
   justify-content: center;
   right: 46px;
@@ -2737,29 +2759,29 @@ body.sdhub-body-no-scrolling {
   transition: .25s ease !important;
 }
 
-#SDHub-Gallery-Refresh-Button svg {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Refresh-Button svg {
   width: 22px;
   height: 22px;
   filter: drop-shadow(0 0 2px #000);
   transition: transform .35s ease, filter .25s ease;
 }
 
-#SDHub-Gallery-Refresh-Button:hover svg {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Refresh-Button:hover svg {
   transform: rotate(90deg) scale(1.08);
   filter: drop-shadow(0 0 4px var(--primary-400));
 }
 
-#SDHub-Gallery-Refresh-Button.sdhub-refreshing {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Refresh-Button.sdhub-refreshing {
   pointer-events: none;
   opacity: .8;
 }
 
-#SDHub-Gallery-Refresh-Button.sdhub-refreshing svg {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Refresh-Button.sdhub-refreshing svg {
   animation: sdhub-spinner .9s linear infinite;
   filter: drop-shadow(0 0 6px var(--primary-400));
 }
 
-#SDHub-Gallery-Search-Toggle-Button {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Toggle-Button {
   align-items: center;
   justify-content: center;
   left: 8px;
@@ -2767,24 +2789,24 @@ body.sdhub-body-no-scrolling {
   transition: .25s ease !important;
 }
 
-#SDHub-Gallery-Search-Toggle-Button svg {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Toggle-Button svg {
   width: 24px;
   height: 24px;
   filter: drop-shadow(0 0 2px #000);
   transition: transform .25s ease, filter .25s ease;
 }
 
-#SDHub-Gallery-Search-Toggle-Button:hover svg {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Toggle-Button:hover svg {
   transform: scale(1.12);
   filter: drop-shadow(0 0 4px var(--primary-400));
 }
 
-#SDHub-Gallery-Search-Toggle-Button.sdhub-style svg {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Toggle-Button.sdhub-style svg {
   transform: scale(1.1);
   filter: drop-shadow(0 0 6px var(--primary-400));
 }
 
-#SDHub-Gallery-Search-Toggle-Button.sdhub-search-has-results::after {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Toggle-Button.sdhub-search-has-results::after {
   content: '';
   position: absolute;
   top: 6px;
@@ -2796,7 +2818,7 @@ body.sdhub-body-no-scrolling {
   box-shadow: 0 0 6px 1px var(--primary-400);
 }
 
-#SDHub-Gallery-Search-Bar {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Bar {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2821,13 +2843,13 @@ body.sdhub-body-no-scrolling {
   pointer-events: none;
 }
 
-#SDHub-Gallery-Search-Bar.sdhub-style {
+#SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Bar.sdhub-style {
   opacity: 1;
   transform: scale(1);
   pointer-events: auto;
 }
 
-#SDHub-Gallery-Search-Inputs {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Inputs {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2835,7 +2857,7 @@ body.sdhub-body-no-scrolling {
   min-width: 0;
 }
 
-.sdhub-gallery-search-input-wrapper {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-input-wrapper {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2850,15 +2872,15 @@ body.sdhub-body-no-scrolling {
   min-width: 0;
 }
 
-.sdhub-gallery-search-input-wrapper.sdhub-gallery-search-pos:focus-within {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-input-wrapper.sdhub-gallery-search-pos:focus-within {
   box-shadow: var(--sdhub-shadow-focus-hover);
 }
 
-.sdhub-gallery-search-input-wrapper.sdhub-gallery-search-neg:focus-within {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-input-wrapper.sdhub-gallery-search-neg:focus-within {
   box-shadow: inset 0 0 1px 1px #ef4444, inset 0 0 5px 0 #ef4444, 0 0 5px 0 rgb(239 68 68 / 65%);
 }
 
-.sdhub-gallery-search-badge {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2873,19 +2895,19 @@ body.sdhub-body-no-scrolling {
   -webkit-user-select: none;
 }
 
-.sdhub-gallery-search-badge-pos {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-badge-pos {
   color: var(--primary-400);
   background: var(--sdhub-gallery-tab-background);
   box-shadow: inset 0 0 1px 1px var(--primary-400);
 }
 
-.sdhub-gallery-search-badge-neg {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-badge-neg {
   color: #ef4444;
   background: rgb(239 68 68 / 12%);
   box-shadow: inset 0 0 1px 1px rgb(239 68 68 / 80%);
 }
 
-.sdhub-gallery-search-input {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-input {
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
@@ -2899,12 +2921,12 @@ body.sdhub-body-no-scrolling {
   font-size: 14px;
 }
 
-.sdhub-gallery-search-input::placeholder {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-input::placeholder {
   color: var(--body-text-color);
   opacity: .45;
 }
 
-.sdhub-gallery-search-clear-btn {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-clear-btn {
   display: none;
   align-items: center;
   justify-content: center;
@@ -2919,24 +2941,24 @@ body.sdhub-body-no-scrolling {
   transition: .2s ease;
 }
 
-.sdhub-gallery-search-clear-btn.sdhub-style {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-clear-btn.sdhub-style {
   display: flex;
 }
 
-.sdhub-gallery-search-clear-btn:hover {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-clear-btn:hover {
   opacity: 1;
   color: #fff;
   background: #ff2727;
 }
 
-#SDHub-Gallery-Search-Options {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Options {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
 }
 
-#SDHub-Gallery-Search-Scope-Row {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Scope-Row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2947,7 +2969,7 @@ body.sdhub-body-no-scrolling {
   -webkit-user-select: none;
 }
 
-#SDHub-Gallery-Search-Scope-Label {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Scope-Label {
   font-size: 12px;
   font-weight: 600;
   color: var(--body-text-color);
@@ -2955,7 +2977,7 @@ body.sdhub-body-no-scrolling {
   margin-right: 2px;
 }
 
-#SDHub-Gallery-Search-Scopes {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Scopes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2963,7 +2985,7 @@ body.sdhub-body-no-scrolling {
   flex: 1 1 auto;
 }
 
-.sdhub-gallery-search-scope-chip {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-scope-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2980,16 +3002,16 @@ body.sdhub-body-no-scrolling {
   transition: .25s ease;
 }
 
-.sdhub-gallery-search-scope-chip.sdhub-scope-empty:not(.selected) {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-scope-chip.sdhub-scope-empty:not(.selected) {
   opacity: .55;
 }
 
-.sdhub-gallery-search-scope-chip:not(.selected):hover {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-scope-chip:not(.selected):hover {
   color: var(--primary-400);
   opacity: 1;
 }
 
-.sdhub-gallery-search-scope-chip.selected {
+#SDHub-Gallery-Search-Bar .sdhub-gallery-search-scope-chip.selected {
   font-weight: 600;
   color: var(--background-fill-primary);
   background: var(--primary-400);
@@ -2997,7 +3019,7 @@ body.sdhub-body-no-scrolling {
   opacity: 1;
 }
 
-#SDHub-Gallery-Search-Button {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3019,7 +3041,7 @@ body.sdhub-body-no-scrolling {
   -webkit-user-select: none;
 }
 
-#SDHub-Gallery-Search-Btn-Icon {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Btn-Icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3029,27 +3051,27 @@ body.sdhub-body-no-scrolling {
   transition: color .25s ease;
 }
 
-#SDHub-Gallery-Search-Btn-Icon > svg {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Btn-Icon > svg {
   width: 16px;
   height: 16px;
 }
 
-#SDHub-Gallery-Search-Button:hover {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Button:hover {
   color: var(--background-fill-primary);
   background: var(--primary-400);
   box-shadow: 0 0 10px 1px var(--primary-400);
 }
 
-#SDHub-Gallery-Search-Button:hover #SDHub-Gallery-Search-Btn-Icon {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Button:hover #SDHub-Gallery-Search-Btn-Icon {
   color: var(--background-fill-primary);
 }
 
-#SDHub-Gallery-Search-Button.sdhub-searching {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Button.sdhub-searching {
   color: var(--primary-400);
   opacity: .85;
 }
 
-#SDHub-Gallery-Search-Status {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Status {
   display: none;
   flex-direction: column;
   gap: 5px;
@@ -3057,7 +3079,7 @@ body.sdhub-body-no-scrolling {
   padding: 2px 6px;
 }
 
-#SDHub-Gallery-Search-Status-Main {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Status-Main {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3065,7 +3087,7 @@ body.sdhub-body-no-scrolling {
   color: var(--body-text-color);
 }
 
-#SDHub-Gallery-Search-Spinner {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Spinner {
   display: none;
   align-items: center;
   justify-content: center;
@@ -3076,12 +3098,12 @@ body.sdhub-body-no-scrolling {
   animation: sdhub-spinner 1.2s linear infinite;
 }
 
-#SDHub-Gallery-Search-Spinner > svg {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Spinner > svg {
   width: 16px;
   height: 16px;
 }
 
-#SDHub-Gallery-Search-Status-Text {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Status-Text {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 12.5px;
@@ -3091,7 +3113,7 @@ body.sdhub-body-no-scrolling {
   opacity: .9;
 }
 
-#SDHub-Gallery-Search-Status-Action {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Status-Action {
   display: none;
   align-items: center;
   justify-content: center;
@@ -3108,12 +3130,12 @@ body.sdhub-body-no-scrolling {
   -webkit-user-select: none;
 }
 
-#SDHub-Gallery-Search-Status-Action:hover {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Status-Action:hover {
   color: var(--background-fill-primary);
   background: var(--primary-400);
 }
 
-#SDHub-Gallery-Search-Progress-Track {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Progress-Track {
   display: none;
   width: 100%;
   height: 4px;
@@ -3122,7 +3144,7 @@ body.sdhub-body-no-scrolling {
   overflow: hidden;
 }
 
-#SDHub-Gallery-Search-Progress-Fill {
+#SDHub-Gallery-Search-Bar #SDHub-Gallery-Search-Progress-Fill {
   height: 100%;
   width: 0%;
   border-radius: 999px;
@@ -3131,7 +3153,7 @@ body.sdhub-body-no-scrolling {
   transition: width .15s ease;
 }
 
-.sdhub-gallery-search-empty {
+#SDHub-Gallery-Tab-Wrapper .sdhub-gallery-search-empty {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3144,15 +3166,15 @@ body.sdhub-body-no-scrolling {
 }
 
 @media (max-width: 600px) {
-  #SDHub-Gallery-Tab-Button-Row {
+  #SDHub-Gallery-Wrapper #SDHub-Gallery-Tab-Button-Row {
     padding: 0 90px 0 94px;
   }
 
-  #SDHub-Gallery-ImgChest-Column {
+  #SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-ImgChest-Column {
     left: 2px;
   }
 
-  #SDHub-Gallery-Search-Bar {
+  #SDHub-Gallery-Tab-Button-Row #SDHub-Gallery-Search-Bar {
     width: min(calc(100vw - 16px), 420px);
     padding: 8px;
   }
